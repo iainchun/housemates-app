@@ -58,6 +58,12 @@
         "projectId": "6eb89b48-c773-4587-889b-6707b14f7eed"
       }
     },
-    "owner": "iainchun"
+    "owner": "iainchun",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6eb89b48-c773-4587-889b-6707b14f7eed"
+    }
   }
 }
