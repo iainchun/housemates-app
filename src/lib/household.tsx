@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, AppState } from 'react-native';
 import { supabase, ensureSignedIn, isConfigured } from './supabase';
+import { CaptchaError } from './captcha';
 import { addDays, doneKey, parseDay, today, type Buy, type Chore, type Member, type Payment } from './logic';
 import { clearReminders, syncReminders } from './reminders';
 
@@ -10,6 +11,7 @@ export type Preview = { householdId: string; householdName: string; members: { i
 type State = {
   status: 'loading' | 'ready' | 'error' | 'unconfigured';
   error?: string;
+  needsCheck?: boolean;            // the captcha was closed or didn't load
   userId: string | null;
   household: Household | null;
   me: string | null;               // my member id
@@ -82,7 +84,9 @@ function useProvideHousehold() {
         payments: p.data!.map((r) => ({ id: r.id, from: r.from_member, to: r.to_member, amount: r.amount_cents, date: r.date })),
       });
     } catch (e: any) {
-      apply((prev) => ({ ...prev, status: prev.status === 'ready' ? 'ready' : 'error', error: e?.message ?? String(e) }));
+      // The check only runs when there's no account, so don't leave an old house on screen.
+      const needsCheck = e instanceof CaptchaError;
+      apply((prev) => ({ ...prev, status: prev.status === 'ready' && !needsCheck ? 'ready' : 'error', error: e?.message ?? String(e), needsCheck }));
     }
   }, []);
 

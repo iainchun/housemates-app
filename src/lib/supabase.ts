@@ -1,6 +1,7 @@
 import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
+import { captchaSiteKey, getCaptchaToken } from './captcha';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -33,7 +34,9 @@ export function ensureSignedIn(): Promise<string> {
 async function signIn(): Promise<string> {
   const { data } = await supabase.auth.getSession();
   if (data.session) return data.session.user.id;
-  const { data: signed, error } = await supabase.auth.signInAnonymously();
+  // Only new accounts need the check; saved sessions refresh without it.
+  const captchaToken = captchaSiteKey ? await getCaptchaToken() : undefined;
+  const { data: signed, error } = await supabase.auth.signInAnonymously({ options: { captchaToken } });
   if (error || !signed.user) throw error ?? new Error('Could not sign in');
   return signed.user.id;
 }

@@ -19,13 +19,24 @@ Each phone signs in anonymously the first time it opens the app, so nobody needs
 
 1. Create a free project at supabase.com.
 2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and click **Run**. This creates the tables, the security rules (a house can only see its own data) and the invite functions.
-3. **Authentication → Sign In / Providers**: turn on **Allow anonymous sign-ins**. Before launch, also turn on CAPTCHA protection there to slow down abuse.
+3. **Authentication → Sign In / Providers**: turn on **Allow anonymous sign-ins**. Before launch, also [turn on CAPTCHA](#captcha-before-launch).
 4. **Project Settings → API Keys**: copy the project URL and the **publishable** key. Never put the secret key in the app.
 5. In this folder:
    ```bash
    cp .env.example .env.local
    # then paste your URL and publishable key into .env.local
    ```
+
+### CAPTCHA (before launch)
+
+Stops bots from creating lots of accounts. People see it once, when the app first creates their account. Do these in order, or new people can't get in:
+
+1. Create a free account at hcaptcha.com and copy the **site key** and the **secret key**.
+2. Set `EXPO_PUBLIC_HCAPTCHA_SITE_KEY` to the site key in `.env.local` and in your Expo environment variables. The secret key never goes in the app.
+3. Publish the new version and make sure new people are using it.
+4. In Supabase, **Authentication → Attack Protection**: turn on CAPTCHA protection, choose **hCaptcha**, paste the **secret key** and save.
+
+To turn it off, switch it off in Supabase first, then remove the site key.
 
 ## 2. Run it on your phone
 
@@ -57,7 +68,7 @@ npx expo lint
    npx eas-cli@latest submit --platform android
    ```
    EAS doesn't read `.env.local` during cloud builds. Add the two `EXPO_PUBLIC_…` values as environment variables in your Expo project (expo.dev → Project → Environment variables) before building.
-4. Store listing needs: screenshots, a short description, and a **privacy policy URL**. The app stores housemates' first names, chores, and amounts for shared buys. It uses no tracking and no ads. Account deletion is built in (House → Delete my account), which the App Store requires.
+4. Store listing needs: screenshots, a short description, and a **privacy policy URL**. The app stores housemates' first names, chores, and amounts for shared buys. It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (House → Delete my account), which the App Store requires.
 
 To test with friends before release, use `--profile preview` for an installable build, or TestFlight and Play internal testing.
 
