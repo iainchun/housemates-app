@@ -77,7 +77,7 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 create or replace function public.new_invite_code()
-returns text language plpgsql as $$
+returns text language plpgsql set search_path = public as $$
 declare
   alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';  -- no 0/O/1/I
   code text;
@@ -204,6 +204,7 @@ begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
 end $$;
+revoke execute on function public.is_member(uuid) from public, anon;
 grant execute on function public.is_member(uuid) to authenticated;
 revoke all on public.households, public.members, public.chores, public.chore_done, public.buys, public.payments from anon;
 grant select, update on public.households to authenticated;
@@ -233,7 +234,7 @@ end $$;
 
 -- Members you add by hand can't be given someone else's account.
 create or replace function public.members_guard()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   -- Only direct app writes are checked; the functions above run as their owner.
   if current_user <> 'authenticated' then return new; end if;
