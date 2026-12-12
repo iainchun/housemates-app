@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useHousehold, useNames } from '@/lib/household';
-import { addDays, balances, dueOn, formatMoney, freqText, parseDay, type Due } from '@/lib/logic';
+import { addDays, balances, dueOn, freqText, parseDay, type Due } from '@/lib/logic';
 import { Avatar, Empty, Hero, Row, Screen, Section, SmallButton, useTheme } from '@/components/ui';
 
 const longDate = (d: string) => parseDay(d).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -66,7 +66,7 @@ export default function Today() {
           <Section>
             <Link href="/buys" asChild>
               <Pressable style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: t.card, borderRadius: 16, padding: 16 }}>
-                <Text style={{ color: t.ink, fontWeight: '700' }}>You owe {formatMoney(owe)} for shared buys</Text>
+                <Text style={{ color: t.ink, fontWeight: '700' }}>You owe {h.money(owe)} for shared buys</Text>
                 <Text style={{ color: t.acc, fontWeight: '700' }}>Settle →</Text>
               </Pressable>
             </Link>

@@ -135,13 +135,52 @@ export function settleUp(net: Record<string, number>) {
   return out;
 }
 
-const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
-export const formatMoney = (cents: number) => money.format(cents / 100);
+export type Currency = { code: string; symbol: string; name: string };
+// Amounts are saved in hundredths, so only add currencies with two decimal places (not yen or won).
+export const CURRENCIES: Currency[] = [
+  { code: 'CAD', symbol: '$', name: 'Canadian dollar' },
+  { code: 'USD', symbol: '$', name: 'US dollar' },
+  { code: 'EUR', symbol: '€', name: 'Euro' },
+  { code: 'GBP', symbol: '£', name: 'British pound' },
+  { code: 'AUD', symbol: '$', name: 'Australian dollar' },
+  { code: 'NZD', symbol: '$', name: 'New Zealand dollar' },
+  { code: 'CHF', symbol: 'CHF', name: 'Swiss franc' },
+  { code: 'SEK', symbol: 'kr', name: 'Swedish krona' },
+  { code: 'NOK', symbol: 'kr', name: 'Norwegian krone' },
+  { code: 'DKK', symbol: 'kr', name: 'Danish krone' },
+  { code: 'PLN', symbol: 'zł', name: 'Polish złoty' },
+  { code: 'CZK', symbol: 'Kč', name: 'Czech koruna' },
+  { code: 'RON', symbol: 'lei', name: 'Romanian leu' },
+  { code: 'TRY', symbol: '₺', name: 'Turkish lira' },
+  { code: 'ILS', symbol: '₪', name: 'Israeli shekel' },
+  { code: 'AED', symbol: 'AED', name: 'UAE dirham' },
+  { code: 'INR', symbol: '₹', name: 'Indian rupee' },
+  { code: 'SGD', symbol: '$', name: 'Singapore dollar' },
+  { code: 'HKD', symbol: '$', name: 'Hong Kong dollar' },
+  { code: 'MYR', symbol: 'RM', name: 'Malaysian ringgit' },
+  { code: 'PHP', symbol: '₱', name: 'Philippine peso' },
+  { code: 'THB', symbol: '฿', name: 'Thai baht' },
+  { code: 'ZAR', symbol: 'R', name: 'South African rand' },
+  { code: 'BRL', symbol: 'R$', name: 'Brazilian real' },
+  { code: 'MXN', symbol: '$', name: 'Mexican peso' },
+];
+export const DEFAULT_CURRENCY = 'CAD';
+/** A code this version of the app doesn't know is shown as the code itself. */
+export const currencyInfo = (code: string): Currency => CURRENCIES.find((c) => c.code === code) ?? { code, symbol: code, name: code };
+/** 123450 → "$1,234.50", or "kr 1,234.50" when the symbol ends in a letter. */
+export const formatMoney = (cents: number, currency: string) => {
+  const { symbol } = currencyInfo(currency);
+  const [whole, part] = (Math.abs(cents) / 100).toFixed(2).split('.');
+  const last = symbol.slice(-1);
+  const gap = last.toLowerCase() !== last.toUpperCase() ? '\u00a0' : '';   // is it a letter?
+  return `${cents < 0 ? '-' : ''}${symbol}${gap}${whole.replace(/\B(?=(\d{3})+$)/g, ',')}.${part}`;
+};
 /** "12.5", "$12.50", "12,50" or "1,234.50" → cents; NaN if it isn't a number. */
 export const parseMoney = (s: string) => {
   let t = s.replace(/[^0-9.,]/g, '');
   // Some phone keypads type a comma as the decimal point.
   if (/,\d{0,2}$/.test(t)) t = t.replace(/\./g, '').replace(/,(?=\d{0,2}$)/, '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');   // "1.234" is how much of Europe writes 1,234
   t = t.replace(/,/g, '');
   return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Math.round(Number(t) * 100) : NaN;
 };

@@ -4,8 +4,9 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useHousehold } from '@/lib/household';
-import { sameName } from '@/lib/logic';
+import { currencyInfo, DEFAULT_CURRENCY, sameName } from '@/lib/logic';
 import { disableReminders, enableReminders, reminderTime, remindersOn, setReminderTime, syncReminders } from '@/lib/reminders';
+import { CurrencyPicker } from '@/components/currency';
 import { Button, Field, Hero, Row, Screen, Section, SmallButton, useTheme } from '@/components/ui';
 
 const PRIVACY_URL = 'https://housemates-privacy.expo.app';
@@ -64,6 +65,14 @@ export default function Settings() {
     return h.renameMe(name);
   };
 
+  const currency = h.household?.currency ?? DEFAULT_CURRENCY;
+  const changeCurrency = (next: string) => {
+    if (!h.buys.length && !h.payments.length) return void h.setCurrency(next);
+    Alert.alert(`Change to ${currencyInfo(next).name}?`,
+      `This changes it for everyone in the house. Amounts you’ve already added aren’t converted: 10.00 ${currency} becomes 10.00 ${next}.`, [
+        { text: 'Cancel', style: 'cancel' }, { text: 'Change', onPress: () => h.setCurrency(next) }]);
+  };
+
   const toggleReminders = async (v: boolean) => {
     if (v) {
       const ok = await enableReminders();
@@ -107,6 +116,7 @@ export default function Settings() {
 
         <Section title="House">
           <NameField label="House name" saved={h.household?.name ?? ''} maxLength={40} onSave={h.renameHousehold} />
+          <CurrencyPicker value={currency} onChange={changeCurrency} />
         </Section>
 
         <Section title="Help">

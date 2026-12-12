@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useHousehold } from '@/lib/household';
-import { addDays, formatMoney, parseMoney, today } from '@/lib/logic';
+import { addDays, currencyInfo, DEFAULT_CURRENCY, parseMoney, today } from '@/lib/logic';
 import { Button, Choices, Field, ModalStatusBar, Screen, useBottomSpace, useModalTop, useTheme } from '@/components/ui';
 
 export default function BuyForm() {
@@ -21,7 +21,7 @@ export default function BuyForm() {
   const n = split.length;
   const preview = !(cents > 0) ? 'Enter the total to see each share'
     : !n ? 'Pick at least one person'
-    : `${formatMoney(Math.floor(cents / n))}${cents % n ? `–${formatMoney(Math.floor(cents / n) + 1)}` : ''} each · ${n} ${n === 1 ? 'person' : 'people'}`;
+    : `${h.money(Math.floor(cents / n))}${cents % n ? `–${h.money(Math.floor(cents / n) + 1)}` : ''} each · ${n} ${n === 1 ? 'person' : 'people'}`;
 
   const save = async () => {
     if (!item.trim()) return Alert.alert('What was bought?');
@@ -40,7 +40,7 @@ export default function BuyForm() {
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: bottom }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: t.ink, fontSize: 28, fontWeight: '700', marginBottom: 18 }} accessibilityRole="header">Add a shared buy</Text>
           <Field label="What was it?" value={item} onChangeText={setItem} placeholder="e.g. Toilet paper, 30 rolls" maxLength={60} autoFocus />
-          <Field label="Total paid" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
+          <Field label={`Total paid (${currencyInfo(h.household?.currency ?? DEFAULT_CURRENCY).symbol})`} value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
           <Choices label="Paid by" value={[paidBy]} onChange={(v) => setPaidBy(v[0])} options={h.housemates.map((m) => ({ value: m.id, label: m.name }))} />
           <Choices label="Split between" multi value={split} onChange={setSplit} options={h.housemates.map((m) => ({ value: m.id, label: m.name }))} />
           <Choices label="When" value={[date]} onChange={(v) => setDate(v[0])}
