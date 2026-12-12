@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { occurrence, assignee, dueOn, shares, balances, settleUp, parseMoney, addDays, sameName, type Chore, type Member } from './logic.ts';
+import { occurrence, assignee, dueOn, shares, balances, settleUp, parseMoney, addDays, sameName, formatClock, parseClock, type Chore, type Member } from './logic.ts';
 
 const members: Member[] = ['Maya', 'Jordan', 'Sam', 'Priya'].map((name, i) => ({ id: `m${i + 1}`, name, userId: null }));
 const chore = (c: Partial<Chore>): Chore => ({ id: 'c', name: 'x', freq: { type: 'daily' }, mode: 'rotate', people: ['m1', 'm2', 'm3', 'm4'], start: '2026-12-01', ...c });
@@ -84,4 +84,9 @@ test('parseMoney', () => {
 test('names match whatever the capitals or spaces around them', () => {
   assert.ok(sameName('Alex', ' alex '));
   assert.ok(!sameName('Alex', 'Alex K'));
+});
+
+test('reminder times survive saving, and bad ones become 8:00', () => {
+  for (const t of [{ hour: 0, minute: 0 }, { hour: 7, minute: 5 }, { hour: 23, minute: 59 }]) assert.deepEqual(parseClock(formatClock(t)), t);
+  for (const bad of [null, '', '24:00', '7:5', '08:60', 'on']) assert.deepEqual(parseClock(bad), { hour: 8, minute: 0 });
 });

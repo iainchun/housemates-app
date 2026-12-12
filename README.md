@@ -11,7 +11,7 @@ Built with Expo SDK 58 (React Native, Expo Router) and Supabase (Postgres, live 
 | **Today** | Your chores for today: tap to tick one off. Also shows everyone else's chores for today (you can mark theirs done), your next 6 days, and a nudge if you owe money. |
 | **Shared buys** | Add a buy (item, total, who paid, who it's split between). Shows balances, the fewest payments needed to settle up, and **Mark paid**. History lets you delete a buy or payment. |
 | **House** | Housemates, chores (add or edit: every day, certain weekdays, or every N days; take turns or one person). |
-| **Settings** | Invite code (share or copy), your name, an 8 a.m. reminder on days you have chores, house name, suggestions and bug reports, and one button to leave the house and delete your account. |
+| **Settings** | Invite code (share or copy), your name, a reminder on days you have chores, at a time you choose, house name, suggestions and bug reports, the privacy policy, and one button to leave the house and delete your account. |
 | **Onboarding** | Start a house, or join with a 6-character code. When joining, you can pick a name someone already added for you. |
 
 Each phone signs in anonymously the first time it opens the app, so nobody needs an email or password. Changes appear on every housemate's phone straight away.
@@ -46,7 +46,7 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with **Expo Go** (iOS or Android). Everything in the app works in Expo Go, including the morning reminders. To try it with housemates, create a house on one phone and join with the code on another.
+Scan the QR code with **Expo Go** (iOS or Android). Everything in the app works in Expo Go, including the chore reminders. To try it with housemates, create a house on one phone and join with the code on another.
 
 Checks:
 
@@ -69,15 +69,25 @@ npx expo lint
    npx eas-cli@latest submit --platform android
    ```
    EAS doesn't read `.env.local` during cloud builds. Add the two `EXPO_PUBLIC_…` values as environment variables in your Expo project (expo.dev → Project → Environment variables) before building.
-4. Store listing needs: screenshots, a short description, and a **privacy policy URL**. The app stores housemates' first names, chores, and amounts for shared buys, plus any feedback people send (with app version and phone type). It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (Settings → Leave house and delete account), which the App Store requires.
+4. Store listing needs: screenshots, a short description, and a **privacy policy URL** (https://housemates-privacy.expo.app, see [below](#updating-the-privacy-policy)). The app stores housemates' first names, chores, and amounts for shared buys, plus any feedback people send (with app version and phone type). It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (Settings → Leave house and delete account), which the App Store requires.
 
 To test with friends before release, use `--profile preview` for an installable build, or TestFlight and Play internal testing.
+
+### Updating the privacy policy
+
+If what the app stores changes, edit `PRIVACY.md` and its date, then publish the page again:
+
+```bash
+python3 docs/build-privacy.py
+mkdir -p dist/privacy-site && cp docs/privacy.html dist/privacy-site/index.html
+EXPO_NO_DOTENV=1 npx eas-cli@latest deploy --prod --export-dir dist/privacy-site
+```
 
 ## How it works
 
 - `src/lib/logic.ts`: plain functions with no app code. They work out which chore falls on which day, whose turn it is, even splits (leftover cents are spread out), balances, and settle-up.
 - `src/lib/household.tsx`: loads the house from Supabase and listens for live changes. It holds every action (tick a chore, add a buy, and so on).
-- `src/lib/reminders.ts`: schedules a local 8 a.m. notification for each of the next 7 days that has chores for you. These are rescheduled whenever chores change.
+- `src/lib/reminders.ts`: schedules a local notification, at the time chosen in Settings (8 a.m. by default), for each of the next 7 days that has chores for you. These are rescheduled whenever chores change.
 - `supabase/schema.sql`: tables, row-level security, and the `create_household`, `preview_household`, `join_household`, `release_member`, `remove_member`, `leave_household` and `delete_my_account` functions.
 
 **Whose turn is it?** Each chore counts how many times it has come up since its start date. Turn number N goes to the Nth person in its list, cycling round. Removing someone just skips them.

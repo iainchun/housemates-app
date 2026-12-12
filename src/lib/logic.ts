@@ -148,3 +148,13 @@ export const parseMoney = (s: string) => {
 
 /** Names that would look the same to a housemate. The database has the same rule. */
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Time of day, on the phone's own clock. Saved as "HH:MM". */
+export type ClockTime = { hour: number; minute: number };
+export const DEFAULT_REMINDER: ClockTime = { hour: 8, minute: 0 };
+export const formatClock = (t: ClockTime) => `${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}`;
+/** Falls back to 8:00 if nothing sensible was saved. */
+export function parseClock(s: string | null): ClockTime {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(s ?? '');
+  return m ? { hour: Number(m[1]), minute: Number(m[2]) } : DEFAULT_REMINDER;
+}
