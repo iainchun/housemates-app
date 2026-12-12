@@ -131,7 +131,7 @@ function useProvideHousehold() {
     return () => { supabase.removeChannel(ch); };
   }, [hid, refreshSoon]);
 
-  // Keep the morning reminders in step with the chores.
+  // Keep the chore reminders in step with the chores.
   useEffect(() => {
     if (s.status !== 'ready') return;
     (s.me ? syncReminders(s.me, s.chores, housemates, s.done) : clearReminders()).catch(() => {});

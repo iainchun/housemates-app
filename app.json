@@ -42,7 +42,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#FFD23F"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "housemates",
     "experiments": {

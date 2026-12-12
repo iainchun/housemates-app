@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, Share, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, ScrollView, Share, Switch, Text, useColorScheme, View } from 'react-native';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useHousehold } from '@/lib/household';
 import { sameName } from '@/lib/logic';
-import { disableReminders, enableReminders, remindersOn, syncReminders } from '@/lib/reminders';
-import { Button, Field, Hero, Row, Screen, Section, useTheme } from '@/components/ui';
+import { disableReminders, enableReminders, reminderTime, remindersOn, setReminderTime, syncReminders } from '@/lib/reminders';
+import { Button, Field, Hero, Row, Screen, Section, SmallButton, useTheme } from '@/components/ui';
 
 const PRIVACY_URL = 'https://housemates-privacy.expo.app';
 
@@ -27,10 +28,29 @@ function NameField({ label, saved, maxLength, onSave }: { label: string; saved: 
   return <Field label={label} value={text} onChangeText={setText} maxLength={maxLength} onEndEditing={save} returnKeyType="done" />;
 }
 
+/** iPhones show the time as a button that opens a picker; Android opens its own dialog. */
+function TimePicker({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+  const t = useTheme();
+  const scheme = useColorScheme();
+  if (Platform.OS === 'android') {
+    const label = value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return <SmallButton label={label} accessibilityLabel={`Reminder time, ${label}`}
+      onPress={() => DateTimePickerAndroid.open({ mode: 'time', value, onValueChange: (_, d) => onChange(d) })} />;
+  }
+  return <DateTimePicker mode="time" display="compact" value={value} accentColor={t.acc} themeVariant={scheme === 'dark' ? 'dark' : 'light'}
+    accessibilityLabel="Reminder time" onValueChange={(_, d) => onChange(d)} />;
+}
+
 export default function Settings() {
   const h = useHousehold();
   const t = useTheme();
   const [reminders, setReminders] = useState(remindersOn());
+  const [remindAt, setRemindAt] = useState(() => {
+    const { hour, minute } = reminderTime();
+    const d = new Date();
+    d.setHours(hour, minute, 0, 0);
+    return d;
+  });
   const myName = h.members.find((m) => m.id === h.me)?.name ?? '';
 
   const code = h.household?.inviteCode ?? '';
@@ -56,6 +76,12 @@ export default function Settings() {
     }
   };
 
+  const changeTime = (d: Date) => {
+    setRemindAt(d);
+    setReminderTime({ hour: d.getHours(), minute: d.getMinutes() });
+    if (h.me) syncReminders(h.me, h.chores, h.housemates, h.done).catch(() => {});
+  };
+
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
@@ -74,8 +100,9 @@ export default function Settings() {
 
         <Section title="You">
           <NameField label="Your name" saved={myName} maxLength={24} onSave={renameMe} />
-          <Row title="Morning reminder" sub="8 a.m. on days you have chores"
-            right={<Switch value={reminders} onValueChange={toggleReminders} trackColor={{ true: t.acc }} accessibilityLabel="Morning reminder" />} last />
+          <Row title="Chore reminder" sub="On days you have chores"
+            right={<Switch value={reminders} onValueChange={toggleReminders} trackColor={{ true: t.acc }} accessibilityLabel="Chore reminder" />} last={!reminders} />
+          {reminders ? <Row title="Remind me at" sub="Only on this phone" right={<TimePicker value={remindAt} onChange={changeTime} />} last /> : null}
         </Section>
 
         <Section title="House">

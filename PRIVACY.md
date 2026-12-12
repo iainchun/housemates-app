@@ -35,7 +35,7 @@ The app records who owes whom. It doesn't move money, and it never asks for bank
 
 **On your phone**
 
-- Your sign-in and whether the morning reminder is on. Reminders are scheduled on your phone, not sent by us.
+- Your sign-in and your reminder settings. Reminders are scheduled on your phone, not sent by us.
 
 ## How we use it
 
