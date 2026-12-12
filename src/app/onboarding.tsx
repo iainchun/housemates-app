@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useHousehold, type Preview } from '@/lib/household';
+import { sameName } from '@/lib/logic';
 import { Button, Choices, Field, Hero, Screen, Section, useTheme } from '@/components/ui';
 
 type Step = 'start' | 'create' | 'code' | 'pick';
@@ -36,6 +37,12 @@ export default function Onboarding() {
 
   const join = async () => {
     if (claim === 'new' && !myName.trim()) return Alert.alert('What’s your name?');
+    const same = claim === 'new' ? preview?.members.find((m) => sameName(m.name, myName)) : undefined;
+    if (same) {
+      return Alert.alert(`${same.name} is already in this house`, same.claimed
+        ? 'Try adding a last initial.'
+        : `If that’s you, pick ${same.name} from the list. If not, try adding a last initial.`);
+    }
     setBusy(true);
     await h.joinHousehold(code, claim === 'new' ? null : claim, myName);
     setBusy(false);

@@ -27,6 +27,17 @@ ok(prev.length===2 && prev.some(r=>r.member_name==='Jordan' && !r.claimed), 'pre
 await as(B, ()=>q(`select join_household($1,$2,'')`,[code, prev.find(r=>r.member_name==='Jordan').member_id]));
 ok((await as(B, ()=>q(`select count(*)::int n from members`))).rows[0].n===2, 'B claimed Jordan and sees the house');
 await fails(()=>as(B, ()=>q(`select create_household('Other','J')`)), 'cannot be in two houses');
+// names: one of each per house
+await fails(()=>as(C, ()=>q(`select join_household($1,null,' maya ')`,[code])), 'cannot join with a name already in the house');
+await fails(()=>as(A, ()=>q(`insert into members(household_id,name) values($1,'JORDAN')`,[hid])), 'cannot add a housemate with a taken name');
+await fails(()=>as(B, ()=>q(`update members set name='Maya' where user_id=$1`,[B])), 'cannot rename yourself to a taken name');
+await as(B, ()=>q(`update members set name='Jordy' where user_id=$1`,[B]));
+ok((await q(`select name from members where user_id=$1`,[B])).rows[0].name==='Jordy', 'can change your own name');
+await as(B, ()=>q(`update members set name='Jordan' where user_id=$1`,[B]));
+await q(`insert into auth.users values ('00000000-0000-0000-0000-00000000000d')`);
+await as('00000000-0000-0000-0000-00000000000d', ()=>q(`select create_household('Elm St','Maya')`));
+ok((await q(`select count(*)::int n from members where name='Maya'`)).rows[0].n===2, 'the same name is fine in a different house');
+await q(`delete from households where name='Elm St'`);
 // chores + buys
 const ch = (await as(A, ()=>q(`insert into chores(household_id,name,freq_type,mode,people) values($1,'Dishes','daily','rotate',array(select id from members)) returning id`,[hid]))).rows[0].id;
 await as(B, ()=>q(`insert into chore_done(household_id,chore_id,date) values($1,$2,current_date)`,[hid,ch]));

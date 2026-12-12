@@ -145,3 +145,6 @@ export const parseMoney = (s: string) => {
   t = t.replace(/,/g, '');
   return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Math.round(Number(t) * 100) : NaN;
 };
+
+/** Names that would look the same to a housemate. The database has the same rule. */
+export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
