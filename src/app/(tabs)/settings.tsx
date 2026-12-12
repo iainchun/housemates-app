@@ -85,12 +85,9 @@ export default function Settings() {
         </Section>
 
         <Section title="Leaving">
-          <Button label="Leave this house" kind="danger" onPress={() =>
-            Alert.alert('Leave this house?', 'You’ll come off every chore. Your name stays on past shared buys so balances still add up. You can rejoin with the invite code.', [
-              { text: 'Cancel', style: 'cancel' }, { text: 'Leave', style: 'destructive', onPress: () => h.leaveHousehold() }])} />
-          <Button label="Delete my account" kind="danger" style={{ marginTop: 10 }} onPress={() =>
-            Alert.alert('Delete your account?', 'This can’t be undone. You’ll leave the house; your name stays on past shared buys so everyone’s balances still add up.', [
-              { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => h.deleteAccount() }])} />
+          <Button label="Leave house and delete account" kind="danger" onPress={() =>
+            Alert.alert('Leave and delete your account?', 'This can’t be undone. You’ll come off every chore. Your name stays in the house’s records so past shared buys and balances still add up. To come back, join with the invite code and pick your name.', [
+              { text: 'Cancel', style: 'cancel' }, { text: 'Leave and delete', style: 'destructive', onPress: () => h.deleteAccount() }])} />
         </Section>
       </ScrollView>
     </Screen>

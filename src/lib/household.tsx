@@ -221,17 +221,13 @@ function useProvideHousehold() {
       if (error) Alert.alert('That didn’t send', `Check your connection and try again.\n\n${error.message}`);
       return !error;
     },
+    // Also leaves the house: the database does both together.
     deleteAccount: async () => {
       const { error } = await supabase.rpc('delete_my_account');
       if (error) { Alert.alert('Couldn’t delete your account', error.message); return false; }
       await supabase.auth.signOut({ scope: 'local' });
       await load();                       // a fresh anonymous account is made on the next load
       return true;
-    },
-    leaveHousehold: async () => {
-      const ok = await run(supabase.rpc('leave_household'));
-      if (ok) await load();
-      return ok;
     },
   };
 }
