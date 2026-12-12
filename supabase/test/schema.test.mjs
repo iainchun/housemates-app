@@ -48,7 +48,7 @@ await fails(()=>as(B, ()=>q(`select join_household($1,$2,'')`,[code,mJ])), 'clai
 await as(A, ()=>q(`update households set name='Maple Street' where id=$1`,[hid]));
 // live updates need full row data for deletes
 ok((await q(`select count(*)::int n from pg_class where relnamespace='public'::regnamespace and relkind='r' and relreplident='f'`)).rows[0].n===6, 'deletes are broadcast for all 6 tables');
-await db.exec('set role anon'); await fails(()=>q(`select * from preview_household($1)`,[code]), 'signed-out callers get nothing'); await db.exec('reset role');
+await db.exec('set role anon'); await fails(()=>q(`select * from preview_household($1)`,[code]), 'signed-out callers get nothing'); await fails(()=>q(`select is_member(gen_random_uuid())`), 'signed-out callers cannot run is_member'); await db.exec('reset role');
 // removing people: B is outside the house by now
 await fails(()=>as(B, ()=>q(`select remove_member($1)`,[mA])), 'outsider cannot remove a housemate');
 const add = async (n)=>(await as(A, ()=>q(`insert into members(household_id,name) values($1,$2) returning id`,[hid,n]))).rows[0].id;
