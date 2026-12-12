@@ -101,8 +101,8 @@ export default function Settings() {
         <Section title="You">
           <NameField label="Your name" saved={myName} maxLength={24} onSave={renameMe} />
           <Row title="Chore reminder" sub="On days you have chores"
-            right={<Switch value={reminders} onValueChange={toggleReminders} trackColor={{ true: t.acc }} accessibilityLabel="Chore reminder" />} last={!reminders} />
-          {reminders ? <Row title="Remind me at" sub="Only on this phone" right={<TimePicker value={remindAt} onChange={changeTime} />} last /> : null}
+            right={<Switch value={reminders} onValueChange={toggleReminders} trackColor={{ true: t.acc }} thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined} accessibilityLabel="Chore reminder" />} last={!reminders} />
+          {reminders ? <Row title="Remind me at" sub={Platform.OS === 'android' ? 'Only on this phone. Can arrive a little late.' : 'Only on this phone'} right={<TimePicker value={remindAt} onChange={changeTime} />} last /> : null}
         </Section>
 
         <Section title="House">

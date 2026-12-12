@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useHousehold, type FeedbackKind } from '@/lib/household';
-import { Button, Choices, Field, ModalStatusBar, Screen, useModalTop, useTheme } from '@/components/ui';
+import { Button, Choices, Field, ModalStatusBar, Screen, useBottomSpace, useModalTop, useTheme } from '@/components/ui';
 
 export default function FeedbackForm() {
   const h = useHousehold();
   const t = useTheme();
   const top = useModalTop();
+  const bottom = useBottomSpace();
   const [kind, setKind] = useState<FeedbackKind>('suggestion');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -26,7 +27,7 @@ export default function FeedbackForm() {
     <Screen>
       <ModalStatusBar />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: bottom }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: t.ink, fontSize: 28, fontWeight: '700', marginBottom: 18 }} accessibilityRole="header">Send feedback</Text>
           <Choices label="What is it?" value={[kind]} onChange={(v) => setKind(v[0])}
             options={[{ value: 'suggestion', label: 'Suggestion' }, { value: 'bug', label: 'Bug report' }]} />

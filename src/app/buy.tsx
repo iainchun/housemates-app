@@ -3,12 +3,13 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'r
 import { router } from 'expo-router';
 import { useHousehold } from '@/lib/household';
 import { addDays, formatMoney, parseMoney, today } from '@/lib/logic';
-import { Button, Choices, Field, ModalStatusBar, Screen, useModalTop, useTheme } from '@/components/ui';
+import { Button, Choices, Field, ModalStatusBar, Screen, useBottomSpace, useModalTop, useTheme } from '@/components/ui';
 
 export default function BuyForm() {
   const h = useHousehold();
   const t = useTheme();
   const top = useModalTop();
+  const bottom = useBottomSpace();
   const [item, setItem] = useState('');
   const [amount, setAmount] = useState('');
   const [paidBy, setPaidBy] = useState(h.me ?? h.housemates[0]?.id ?? '');
@@ -36,7 +37,7 @@ export default function BuyForm() {
     <Screen>
       <ModalStatusBar />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: bottom }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: t.ink, fontSize: 28, fontWeight: '700', marginBottom: 18 }} accessibilityRole="header">Add a shared buy</Text>
           <Field label="What was it?" value={item} onChangeText={setItem} placeholder="e.g. Toilet paper, 30 rolls" maxLength={60} autoFocus />
           <Field label="Total paid" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
