@@ -10,8 +10,8 @@ Built with Expo SDK 58 (React Native, Expo Router) and Supabase (Postgres, live 
 |---|---|
 | **Today** | Your chores for today: tap to tick one off. Also shows everyone else's chores for today (you can mark theirs done), your next 6 days, and a nudge if you owe money. |
 | **Shared buys** | Add a buy (item, total, who paid, who it's split between). Shows balances, the fewest payments needed to settle up, and **Mark paid**. History lets you delete a buy or payment. |
-| **House** | Invite code (share or copy), housemates, chores (add or edit: every day, certain weekdays, or every N days; take turns or one person). |
-| **Settings** | Your name, an 8 a.m. reminder on days you have chores, house name, leave, delete account. |
+| **House** | Housemates, chores (add or edit: every day, certain weekdays, or every N days; take turns or one person). |
+| **Settings** | Invite code (share or copy), your name, an 8 a.m. reminder on days you have chores, house name, leave, delete account. |
 | **Onboarding** | Start a house, or join with a 6-character code. When joining, you can pick a name someone already added for you. |
 
 Each phone signs in anonymously the first time it opens the app, so nobody needs an email or password. Changes appear on every housemate's phone straight away.

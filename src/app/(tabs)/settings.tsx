@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, ScrollView, Switch } from 'react-native';
+import { Alert, ScrollView, Share, Switch, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useHousehold } from '@/lib/household';
 import { sameName } from '@/lib/logic';
 import { disableReminders, enableReminders, remindersOn, syncReminders } from '@/lib/reminders';
@@ -29,6 +30,9 @@ export default function Settings() {
   const [reminders, setReminders] = useState(remindersOn());
   const myName = h.members.find((m) => m.id === h.me)?.name ?? '';
 
+  const code = h.household?.inviteCode ?? '';
+  const invite = () => Share.share({ message: `Join our house "${h.household?.name}" on Housemates with code ${code}` });
+
   const renameMe = async (name: string) => {
     if (h.members.some((m) => m.id !== h.me && sameName(m.name, name))) {
       Alert.alert('That name is taken', `Someone in your house is already called ${name}. Try adding a last initial.`);
@@ -53,6 +57,17 @@ export default function Settings() {
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Hero eyebrow={h.household?.name} title="Settings" />
+
+        <Section title="Invite housemates">
+          <View style={{ backgroundColor: t.card, borderRadius: 18, padding: 16, gap: 12 }}>
+            <Text style={{ color: t.mut }}>They install Housemates, tap “Join a house” and enter:</Text>
+            <Text selectable style={{ color: t.ink, fontSize: 36, fontWeight: '700', letterSpacing: 6 }}>{code}</Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button label="Share" onPress={invite} style={{ flex: 1 }} />
+              <Button label="Copy" kind="ghost" onPress={() => Clipboard.setStringAsync(code)} style={{ flex: 1 }} />
+            </View>
+          </View>
+        </Section>
 
         <Section title="You">
           <NameField label="Your name" saved={myName} maxLength={24} onSave={renameMe} />
