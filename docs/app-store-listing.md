@@ -28,6 +28,7 @@ SHARED COSTS
 • Add what you bought, who paid and who it's split between
 • See who owes whom at a glance
 • Settle up with the fewest payments, then mark them paid
+• Choose from 26 currencies
 • Housemates keeps the tally. You pay each other however you like.
 
 EASY TO START
@@ -58,7 +59,7 @@ roommate,flatmate,expenses,bills,split,rota,cleaning,household,tasks,shared,owe,
 ## Links
 
 - Privacy policy: https://housemates-privacy.expo.app
-- Support: needed, see the checklist
+- Support: https://housemates-privacy.expo.app/support
 
 ## Copyright
 
@@ -111,7 +112,6 @@ The app only records who owes whom. It doesn't process payments.
 ## Before submitting
 
 - [ ] Confirm the app name is available in App Store Connect ("Housemates" alone is taken)
-- [ ] Choose countries. Amounts always show as Canadian dollars ($), so either launch in Canada only or add a currency choice first
-- [ ] Add a support web page with a contact email
+- [ ] Choose countries. The app is only in English, and doesn't offer every currency (Japanese yen is missing, for example)
 - [ ] Take the screenshots
 - [ ] Test the release build on an iPhone

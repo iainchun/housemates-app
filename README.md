@@ -69,17 +69,17 @@ npx expo lint
    npx eas-cli@latest submit --platform android
    ```
    EAS doesn't read `.env.local` during cloud builds. Add the two `EXPO_PUBLIC_…` values as environment variables in your Expo project (expo.dev → Project → Environment variables) before building.
-4. Store listing needs: screenshots, a short description, and a **privacy policy URL** (https://housemates-privacy.expo.app, see [below](#updating-the-privacy-policy)). The app stores housemates' first names, chores, and amounts for shared buys, plus any feedback people send (with app version and phone type). It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (Settings → Leave house and delete account), which the App Store requires.
+4. Store listing needs: screenshots, a short description, and a **privacy policy URL** (https://housemates-privacy.expo.app, see [below](#updating-the-web-pages)). The app stores housemates' first names, chores, and amounts for shared buys, plus any feedback people send (with app version and phone type). It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (Settings → Leave house and delete account), which the App Store requires.
 
 To test with friends before release, use `--profile preview` for an installable build, or TestFlight and Play internal testing.
 
-### Updating the privacy policy
+### Updating the web pages
 
-If what the app stores changes, edit `PRIVACY.md` and its date, then publish the page again:
+`PRIVACY.md` becomes https://housemates-privacy.expo.app and `SUPPORT.md` becomes https://housemates-privacy.expo.app/support. If what the app stores changes, edit `PRIVACY.md` and its date. Then publish both pages again (each publish replaces the whole site):
 
 ```bash
-python3 docs/build-privacy.py
-mkdir -p dist/privacy-site && cp docs/privacy.html dist/privacy-site/index.html
+python3 docs/build-pages.py
+mkdir -p dist/privacy-site && cp docs/privacy.html dist/privacy-site/index.html && cp docs/support.html dist/privacy-site/support.html
 EXPO_NO_DOTENV=1 npx eas-cli@latest deploy --prod --export-dir dist/privacy-site
 ```
 
