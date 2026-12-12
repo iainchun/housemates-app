@@ -1,0 +1,81 @@
+# Housemates
+
+A shared-house app. Everyone sees **the chores they need to do today**. Chores rotate between housemates on their own. When someone buys something the house shares, like a bulk pack of toilet paper, the cost is **split** and everyone can see who owes whom.
+
+Built with Expo SDK 58 (React Native, Expo Router) and Supabase (Postgres, live updates, anonymous sign-in).
+
+## What's in it
+
+| Screen | What it does |
+|---|---|
+| **Today** | Your chores for today: tap to tick one off. Also shows everyone else's chores for today (you can mark theirs done), your next 6 days, and a nudge if you owe money. |
+| **Shared buys** | Add a buy (item, total, who paid, who it's split between). Shows balances, the fewest payments needed to settle up, and **Mark paid**. History lets you delete a buy or payment. |
+| **House** | Invite code (share or copy), housemates, chores (add or edit: every day, certain weekdays, or every N days; take turns or one person), an 8 a.m. reminder on days you have chores, rename, leave, delete account. |
+| **Onboarding** | Start a house, or join with a 6-character code. When joining, you can pick a name someone already added for you. |
+
+Each phone signs in anonymously the first time it opens the app, so nobody needs an email or password. Changes appear on every housemate's phone straight away.
+
+## 1. Set up Supabase (about 5 minutes)
+
+1. Create a free project at supabase.com.
+2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and click **Run**. This creates the tables, the security rules (a house can only see its own data) and the invite functions.
+3. **Authentication → Sign In / Providers**: turn on **Allow anonymous sign-ins**. Before launch, also turn on CAPTCHA protection there to slow down abuse.
+4. **Project Settings → API Keys**: copy the project URL and the **publishable** key. Never put the secret key in the app.
+5. In this folder:
+   ```bash
+   cp .env.example .env.local
+   # then paste your URL and publishable key into .env.local
+   ```
+
+## 2. Run it on your phone
+
+```bash
+npm install
+npx expo start
+```
+
+Scan the QR code with **Expo Go** (iOS or Android). Everything in the app works in Expo Go, including the morning reminders. To try it with housemates, create a house on one phone and join with the code on another.
+
+Checks:
+
+```bash
+npm test             # chore rotation and money-splitting tests
+npm run test:db      # runs schema.sql in an in-memory Postgres: invite flow and access rules
+npm run typecheck
+npx expo lint
+```
+
+## 3. Publish to the App Store and Google Play
+
+1. In `app.json`, change `ios.bundleIdentifier` and `android.package` from `com.yourname.housemates` to your own reverse-domain id. You can't change this after the first release.
+2. You'll need an Apple Developer Program membership and a Google Play Console account. Both are paid.
+3. Build and submit in the cloud. No Xcode or Android Studio needed:
+   ```bash
+   npx eas-cli@latest login
+   npx eas-cli@latest build --platform all --profile production
+   npx eas-cli@latest submit --platform ios
+   npx eas-cli@latest submit --platform android
+   ```
+   EAS doesn't read `.env.local` during cloud builds. Add the two `EXPO_PUBLIC_…` values as environment variables in your Expo project (expo.dev → Project → Environment variables) before building.
+4. Store listing needs: screenshots, a short description, and a **privacy policy URL**. The app stores housemates' first names, chores, and amounts for shared buys. It uses no tracking and no ads. Account deletion is built in (House → Delete my account), which the App Store requires.
+
+To test with friends before release, use `--profile preview` for an installable build, or TestFlight and Play internal testing.
+
+## How it works
+
+- `src/lib/logic.ts`: plain functions with no app code. They work out which chore falls on which day, whose turn it is, even splits (leftover cents are spread out), balances, and settle-up.
+- `src/lib/household.tsx`: loads the house from Supabase and listens for live changes. It holds every action (tick a chore, add a buy, and so on).
+- `src/lib/reminders.ts`: schedules a local 8 a.m. notification for each of the next 7 days that has chores for you. These are rescheduled whenever chores change.
+- `supabase/schema.sql`: tables, row-level security, and the `create_household`, `preview_household`, `join_household`, `release_member`, `leave_household` and `delete_my_account` functions.
+
+**Whose turn is it?** Each chore counts how many times it has come up since its start date. Turn number N goes to the Nth person in its list, cycling round. Removing someone just skips them.
+
+**Reinstalled the app?** The phone gets a new anonymous account. Another housemate opens House → that person → *Free up name*. Then you can join again with the code and pick your name.
+
+## Ideas for v2
+
+- Push notification when someone adds a shared buy (needs a development build and a small Supabase Edge Function).
+- Uneven splits (by amount or percentage) and recurring buys.
+- Swap a chore with someone for one day; skip a day when you're away.
+- Sign in with Apple or Google so you keep your account across phones.
+- Overdue chores carried over to the next day.

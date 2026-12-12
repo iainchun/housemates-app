@@ -1,0 +1,52 @@
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+const db = new PGlite();
+const q = (s, p) => db.query(s, p);
+await db.exec(`
+create role authenticated; create role anon;
+create schema auth; create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
+create publication supabase_realtime;
+grant usage on schema public, auth to authenticated; grant execute on function auth.uid() to authenticated;
+insert into auth.users values ('00000000-0000-0000-0000-00000000000a'),('00000000-0000-0000-0000-00000000000b'),('00000000-0000-0000-0000-00000000000c');
+`);
+await db.exec(fs.readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+await db.exec(`grant select,insert,update,delete on all tables in schema public to authenticated;`);
+const A='00000000-0000-0000-0000-00000000000a',B='00000000-0000-0000-0000-00000000000b',C='00000000-0000-0000-0000-00000000000c';
+async function as(uid, fn){ await db.exec(`set role authenticated; select set_config('test.uid','${uid}',false);`); try { return await fn(); } finally { await db.exec('reset role'); } }
+const ok=(c,m)=>{ if(!c) throw new Error('FAIL: '+m); console.log('ok -',m); };
+const fails=async(fn,m)=>{ try{ await fn(); }catch(e){ console.log('ok -',m,'('+e.message+')'); return; } throw new Error('FAIL (no error): '+m); };
+
+const hid = (await as(A, ()=>q(`select create_household('Maple St','Maya') as id`))).rows[0].id;
+const code = (await q(`select invite_code from households`)).rows[0].invite_code;
+ok(/^[A-Z2-9]{6}$/.test(code), 'invite code '+code);
+await as(A, ()=>q(`insert into members(household_id,name) values($1,'Jordan')`,[hid]));
+const prev = (await as(B, ()=>q(`select * from preview_household($1)`,[code.toLowerCase()]))).rows;
+ok(prev.length===2 && prev.some(r=>r.member_name==='Jordan' && !r.claimed), 'preview shows unclaimed Jordan (code is case-insensitive)');
+await as(B, ()=>q(`select join_household($1,$2,'')`,[code, prev.find(r=>r.member_name==='Jordan').member_id]));
+ok((await as(B, ()=>q(`select count(*)::int n from members`))).rows[0].n===2, 'B claimed Jordan and sees the house');
+await fails(()=>as(B, ()=>q(`select create_household('Other','J')`)), 'cannot be in two houses');
+// chores + buys
+const ch = (await as(A, ()=>q(`insert into chores(household_id,name,freq_type,mode,people) values($1,'Dishes','daily','rotate',array(select id from members)) returning id`,[hid]))).rows[0].id;
+await as(B, ()=>q(`insert into chore_done(household_id,chore_id,date) values($1,$2,current_date)`,[hid,ch]));
+const mA=(await q(`select id from members where name='Maya'`)).rows[0].id;
+await as(B, ()=>q(`insert into buys(household_id,item,amount_cents,paid_by,split) values($1,'TP',2899,$2,array(select id from members))`,[hid,mA]));
+// outsider
+ok((await as(C, ()=>q(`select (select count(*) from households)+(select count(*) from members)+(select count(*) from chores)+(select count(*) from buys) n`))).rows[0].n==0, 'outsider C sees nothing');
+const r = await as(C, ()=>q(`update chores set name='hacked'`)); ok(r.affectedRows===0, 'outsider cannot edit chores');
+await fails(()=>as(C, ()=>q(`insert into buys(household_id,item,amount_cents,paid_by,split) values($1,'x',1,$2,array[$2::uuid])`,[hid,mA])), 'outsider cannot add buys');
+await fails(()=>as(C, ()=>q(`insert into members(household_id,user_id,name) values($1,$2,'Sneak')`,[hid,C])), 'outsider cannot add themselves directly');
+await fails(()=>as(B, ()=>q(`update members set user_id=$1 where name='Maya'`,[B])), 'member cannot hijack another account');
+await fails(()=>as(C, ()=>q(`select release_member($1)`,[mA])), 'outsider cannot free up names');
+// reinstall flow: A frees Jordan, C claims it
+const mJ=(await q(`select id from members where name='Jordan'`)).rows[0].id;
+await as(A, ()=>q(`select release_member($1)`,[mJ]));
+await as(C, ()=>q(`select join_household($1,$2,'')`,[code,mJ]));
+ok((await q(`select user_id from members where id=$1`,[mJ])).rows[0].user_id===C, 'freed name can be claimed again');
+await fails(()=>as(B, ()=>q(`select join_household($1,$2,'')`,[code,mJ])), 'claimed name cannot be taken twice');
+await as(A, ()=>q(`update households set name='Maple Street' where id=$1`,[hid]));
+await as(A, ()=>q(`select leave_household()`));
+ok((await as(A, ()=>q(`select count(*)::int n from households`))).rows[0].n===0, 'after leaving, A no longer sees the house');
+await as(C, ()=>q(`select delete_my_account()`));
+ok((await q(`select user_id from members where id=$1`,[mJ])).rows[0].user_id===null && (await q(`select count(*)::int n from auth.users where id=$1`,[C])).rows[0].n===0, 'deleting account removes user, keeps name for balances');
+console.log('ALL SQL TESTS PASSED');

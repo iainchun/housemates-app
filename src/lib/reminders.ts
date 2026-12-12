@@ -1,0 +1,63 @@
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+import { addDays, dueOn, parseDay, today, type Chore, type Member } from './logic';
+
+const PREF = 'housemates.reminders';          // "on" | "off"
+const HOUR = 8;                                // 8:00 in the morning, phone's own time zone
+const CHANNEL = 'chore-reminders';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
+
+export const remindersOn = () => {
+  try { return localStorage.getItem(PREF) === 'on'; } catch { return false; }
+};
+
+/** Ask for permission and turn reminders on. Returns whether they're on. */
+export async function enableReminders(): Promise<boolean> {
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(CHANNEL, {
+      name: 'Chore reminders',
+      // eslint-disable-next-line import/namespace -- re-exported enum the lint resolver misses
+      importance: Notifications.AndroidImportance.DEFAULT,
+    });
+  }
+  const res = await Notifications.requestPermissionsAsync();
+  const granted = res.granted;
+  try { localStorage.setItem(PREF, granted ? 'on' : 'off'); } catch {}
+  return granted;
+}
+
+export async function disableReminders() {
+  try { localStorage.setItem(PREF, 'off'); } catch {}
+  await Notifications.cancelAllScheduledNotificationsAsync();
+}
+
+/** Schedules one 8 a.m. notification for each of the next 7 days that has chores for me. */
+export async function syncReminders(me: string, chores: Chore[], members: Member[], done: Set<string>) {
+  if (!remindersOn()) return;
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  const now = Date.now();
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(today(), i);
+    const mine = dueOn(date, chores, members, done).filter((d) => d.who === me && !d.done);
+    if (!mine.length) continue;
+    const at = parseDay(date);
+    at.setHours(HOUR, 0, 0, 0);
+    if (at.getTime() <= now) continue;
+    const names = mine.map((d) => d.chore.name);
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: mine.length === 1 ? 'One chore today' : `${mine.length} chores today`,
+        body: names.join(', '),
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
+    });
+  }
+}

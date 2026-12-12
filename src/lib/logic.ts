@@ -1,0 +1,144 @@
+// Pure household logic: chore rotation, due dates, splitting and settling up.
+// No React or Supabase here, so it can be tested with plain Node.
+
+export type Member = { id: string; name: string; userId: string | null };
+export type Freq =
+  | { type: 'daily' }
+  | { type: 'weekly'; days: number[] }      // 0 = Sunday … 6 = Saturday
+  | { type: 'interval'; every: number };    // every N days
+export type Chore = {
+  id: string;
+  name: string;
+  freq: Freq;
+  mode: 'rotate' | 'fixed';
+  people: string[];                         // member ids, in turn order
+  start: string;                            // YYYY-MM-DD
+};
+export type Buy = { id: string; item: string; amount: number; paidBy: string; split: string[]; date: string };
+export type Payment = { id: string; from: string; to: string; amount: number; date: string };
+export type Due = { chore: Chore; who: string; date: string; done: boolean };
+
+export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// ---------- dates (always local calendar days, never UTC) ----------
+export const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const parseDay = (s: string) => {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+export const today = () => ymd(new Date());
+export const addDays = (s: string, n: number) => {
+  const d = parseDay(s);
+  d.setDate(d.getDate() + n);
+  return ymd(d);
+};
+export const daysBetween = (a: string, b: string) =>
+  Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 864e5);
+
+// ---------- chores ----------
+/** Which occurrence of the chore falls on `date` (0, 1, 2 …), or -1 if it isn't due that day. */
+export function occurrence(c: Chore, date: string): number {
+  const d = daysBetween(c.start, date);
+  if (d < 0) return -1;
+  const f = c.freq;
+  if (f.type === 'daily') return d;
+  if (f.type === 'interval') return d % f.every === 0 ? d / f.every : -1;
+  if (!f.days.includes(parseDay(date).getDay())) return -1;
+  // count matching weekdays in [start, date)
+  const startDow = parseDay(c.start).getDay();
+  let k = Math.floor(d / 7) * f.days.length;
+  for (let i = 0; i < d % 7; i++) if (f.days.includes((startDow + i) % 7)) k++;
+  return k;
+}
+
+/** Who does occurrence k. People who have been removed from the house are skipped. */
+export function assignee(c: Chore, k: number, members: Member[]): string | null {
+  const people = c.people.filter((id) => members.some((m) => m.id === id));
+  if (!people.length) return null;
+  return c.mode === 'rotate' ? people[k % people.length] : people[0];
+}
+
+export const doneKey = (choreId: string, date: string) => `${choreId}|${date}`;
+
+export function dueOn(date: string, chores: Chore[], members: Member[], done: Set<string>): Due[] {
+  const out: Due[] = [];
+  for (const chore of chores) {
+    const k = occurrence(chore, date);
+    if (k < 0) continue;
+    const who = assignee(chore, k, members);
+    if (!who) continue;
+    out.push({ chore, who, date, done: done.has(doneKey(chore.id, date)) });
+  }
+  return out;
+}
+
+export function freqText(c: Chore, members: Member[]): string {
+  const f = c.freq;
+  let t = 'Every day';
+  if (f.type === 'weekly') {
+    const d = [...f.days].sort((a, b) => a - b).map((x) => DAY_NAMES[x]);
+    t = d.length === 7 ? 'Every day' : d.length === 1 ? `Every ${d[0]}` : `${d.slice(0, -1).join(', ')} & ${d[d.length - 1]}`;
+  }
+  if (f.type === 'interval') t = `Every ${f.every} days`;
+  const n = c.people.filter((id) => members.some((m) => m.id === id)).length;
+  return c.mode === 'rotate' && n > 1 ? `${t} · rotates between ${n}` : t;
+}
+
+// ---------- money (all amounts in cents) ----------
+/** Even split; leftover cents go to the first people in the list. */
+export function shares(b: Pick<Buy, 'amount' | 'split'>): Record<string, number> {
+  const n = b.split.length;
+  const base = Math.floor(b.amount / n);
+  let rest = b.amount - base * n;
+  const out: Record<string, number> = {};
+  for (const id of b.split) out[id] = base + (rest-- > 0 ? 1 : 0);
+  return out;
+}
+
+/** Positive = the house owes them; negative = they owe. */
+export function balances(members: Member[], buys: Buy[], payments: Payment[]): Record<string, number> {
+  const net: Record<string, number> = {};
+  for (const m of members) net[m.id] = 0;
+  for (const b of buys) {
+    net[b.paidBy] = (net[b.paidBy] ?? 0) + b.amount;
+    const s = shares(b);
+    for (const id in s) net[id] = (net[id] ?? 0) - s[id];
+  }
+  for (const p of payments) {
+    net[p.from] = (net[p.from] ?? 0) + p.amount;
+    net[p.to] = (net[p.to] ?? 0) - p.amount;
+  }
+  return net;
+}
+
+/** The fewest payments (greedy) that bring everyone back to zero. */
+export function settleUp(net: Record<string, number>) {
+  const creditors: [string, number][] = [];
+  const debtors: [string, number][] = [];
+  for (const id in net) {
+    if (net[id] > 0) creditors.push([id, net[id]]);
+    else if (net[id] < 0) debtors.push([id, -net[id]]);
+  }
+  creditors.sort((a, b) => b[1] - a[1]);
+  debtors.sort((a, b) => b[1] - a[1]);
+  const out: { from: string; to: string; amount: number }[] = [];
+  let i = 0, j = 0;
+  while (i < debtors.length && j < creditors.length) {
+    const amt = Math.min(debtors[i][1], creditors[j][1]);
+    if (amt > 0) out.push({ from: debtors[i][0], to: creditors[j][0], amount: amt });
+    debtors[i][1] -= amt;
+    creditors[j][1] -= amt;
+    if (!debtors[i][1]) i++;
+    if (!creditors[j][1]) j++;
+  }
+  return out;
+}
+
+const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
+export const formatMoney = (cents: number) => money.format(cents / 100);
+/** "12.5" or "$12.50" → 1250; NaN if it isn't a number. */
+export const parseMoney = (s: string) => {
+  const n = parseFloat(s.replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) ? Math.round(n * 100) : NaN;
+};
