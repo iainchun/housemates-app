@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, ScrollView, Share, Switch, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useHousehold } from '@/lib/household';
 import { sameName } from '@/lib/logic';
@@ -77,6 +78,10 @@ export default function Settings() {
 
         <Section title="House">
           <NameField label="House name" saved={h.household?.name ?? ''} maxLength={40} onSave={h.renameHousehold} />
+        </Section>
+
+        <Section title="Help">
+          <Button label="Suggest something or report a bug" kind="ghost" onPress={() => router.push('/feedback')} />
         </Section>
 
         <Section title="Leaving">

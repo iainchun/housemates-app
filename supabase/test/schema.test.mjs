@@ -60,6 +60,13 @@ await as(A, ()=>q(`update households set name='Maple Street' where id=$1`,[hid])
 // live updates need full row data for deletes
 ok((await q(`select count(*)::int n from pg_class where relnamespace='public'::regnamespace and relkind='r' and relreplident='f'`)).rows[0].n===6, 'deletes are broadcast for all 6 tables');
 await db.exec('set role anon'); await fails(()=>q(`select * from preview_household($1)`,[code]), 'signed-out callers get nothing'); await fails(()=>q(`select is_member(gen_random_uuid())`), 'signed-out callers cannot run is_member'); await db.exec('reset role');
+// feedback: anyone signed in can send it, nobody can read it in the app
+await as(C, ()=>q(`insert into feedback(kind,message) values('bug','It broke')`));
+ok((await q(`select user_id from feedback`)).rows[0].user_id===C, 'feedback is saved with its sender');
+await fails(()=>as(C, ()=>q(`select * from feedback`)), 'feedback cannot be read from the app');
+await fails(()=>as(C, ()=>q(`insert into feedback(kind,message,user_id) values('bug','x',$1)`,[A])), 'feedback cannot be sent as someone else');
+await fails(()=>as(C, ()=>q(`insert into feedback(kind,message) values('bug','  ')`)), 'empty feedback is refused');
+await db.exec('set role anon'); await fails(()=>q(`insert into feedback(kind,message) values('bug','x')`), 'signed-out callers cannot send feedback'); await db.exec('reset role');
 // removing people: B is outside the house by now
 await fails(()=>as(B, ()=>q(`select remove_member($1)`,[mA])), 'outsider cannot remove a housemate');
 const add = async (n)=>(await as(A, ()=>q(`insert into members(household_id,name) values($1,$2) returning id`,[hid,n]))).rows[0].id;
@@ -79,4 +86,5 @@ await as(A, ()=>q(`select join_household($1,$2,'')`,[code,mA]));
 ok((await q(`select left_at from members where id=$1`,[mA])).rows[0].left_at===null, 'coming back with the code undoes moving out');
 await as(C, ()=>q(`select delete_my_account()`));
 ok((await q(`select user_id from members where id=$1`,[mJ])).rows[0].user_id===null && (await q(`select count(*)::int n from auth.users where id=$1`,[C])).rows[0].n===0, 'deleting account removes user, keeps name for balances');
+ok((await q(`select user_id from feedback`)).rows[0].user_id===null, 'deleting account unlinks their feedback');
 console.log('ALL SQL TESTS PASSED');

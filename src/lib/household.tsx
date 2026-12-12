@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, AppState } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
+import Constants from 'expo-constants';
 import { supabase, ensureSignedIn, isConfigured } from './supabase';
 import { CaptchaError } from './captcha';
 import { addDays, doneKey, parseDay, today, type Buy, type Chore, type Member, type Payment } from './logic';
 import { clearReminders, syncReminders } from './reminders';
 
 export type Household = { id: string; name: string; inviteCode: string };
+export type FeedbackKind = 'suggestion' | 'bug';
 export type Preview = { householdId: string; householdName: string; members: { id: string; name: string; claimed: boolean }[] };
 
 type State = {
@@ -211,6 +213,13 @@ function useProvideHousehold() {
       const ok = await run(supabase.rpc('join_household', { code, claim_member: claimMember, my_name: myName.trim() }));
       if (ok) await load();
       return ok;
+    },
+    sendFeedback: async (kind: FeedbackKind, message: string) => {
+      const { error } = await supabase.from('feedback').insert({
+        kind, message: message.trim(), app_version: Constants.expoConfig?.version ?? null, platform: `${Platform.OS} ${Platform.Version}`,
+      });
+      if (error) Alert.alert('That didn’t send', `Check your connection and try again.\n\n${error.message}`);
+      return !error;
     },
     deleteAccount: async () => {
       const { error } = await supabase.rpc('delete_my_account');

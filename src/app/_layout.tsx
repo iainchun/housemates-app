@@ -35,6 +35,7 @@ function Gate() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="chore" options={{ presentation: 'modal' }} />
         <Stack.Screen name="buy" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!inHouse}>
         <Stack.Screen name="onboarding" />
