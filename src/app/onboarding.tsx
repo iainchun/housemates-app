@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useHousehold, type Preview } from '@/lib/household';
 import { sameName } from '@/lib/logic';
-import { Button, Choices, Field, Hero, Screen, Section, useTheme } from '@/components/ui';
+import { Button, Choices, Field, Hero, Screen, Section, useBottomSpace, useTheme } from '@/components/ui';
 
 type Step = 'start' | 'create' | 'code' | 'pick';
 
 export default function Onboarding() {
   const h = useHousehold();
   const t = useTheme();
+  const bottom = useBottomSpace();
   const [step, setStep] = useState<Step>('start');
   const [houseName, setHouseName] = useState('');
   const [myName, setMyName] = useState('');
@@ -58,7 +59,7 @@ export default function Onboarding() {
   return (
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: bottom }}>
           <Hero eyebrow="Housemates" title={titles[step]}
             sub={step === 'start' ? 'See what you need to do today, and split the toilet paper fairly.' : undefined} />
 

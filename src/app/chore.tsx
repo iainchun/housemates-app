@@ -3,7 +3,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'r
 import { router, useLocalSearchParams } from 'expo-router';
 import { useHousehold } from '@/lib/household';
 import { addDays, DAY_NAMES, parseDay, today, type Freq } from '@/lib/logic';
-import { Button, Choices, Field, ModalStatusBar, Screen, useModalTop, useTheme } from '@/components/ui';
+import { Button, Choices, Field, ModalStatusBar, Screen, useBottomSpace, useModalTop, useTheme } from '@/components/ui';
 
 type FreqType = Freq['type'];
 
@@ -12,6 +12,7 @@ export default function ChoreForm() {
   const h = useHousehold();
   const t = useTheme();
   const top = useModalTop();
+  const bottom = useBottomSpace();
   const existing = h.chores.find((c) => c.id === id);
 
   const [name, setName] = useState(existing?.name ?? '');
@@ -51,7 +52,7 @@ export default function ChoreForm() {
     <Screen>
       <ModalStatusBar />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: bottom }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: t.ink, fontSize: 28, fontWeight: '700', marginBottom: 18 }} accessibilityRole="header">{existing ? 'Edit chore' : 'New chore'}</Text>
           <Field label="Chore" value={name} onChangeText={setName} placeholder="e.g. Clean the fridge" maxLength={60} autoFocus={!existing} />
           <Choices label="How often" value={[type]} onChange={(v) => setType(v[0])}
