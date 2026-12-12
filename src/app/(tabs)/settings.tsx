@@ -68,8 +68,9 @@ export default function Settings() {
   const currency = h.household?.currency ?? DEFAULT_CURRENCY;
   const changeCurrency = (next: string) => {
     if (!h.buys.length && !h.payments.length) return void h.setCurrency(next);
+    const plain = (c: string) => `${currencyInfo(c).whole ? '1,000' : '10.00'} ${c}`;   // the same saved amount in each
     Alert.alert(`Change to ${currencyInfo(next).name}?`,
-      `This changes it for everyone in the house. Amounts you’ve already added aren’t converted: 10.00 ${currency} becomes 10.00 ${next}.`, [
+      `This changes it for everyone in the house. Amounts you’ve already added aren’t converted: ${plain(currency)} becomes ${plain(next)}.`, [
         { text: 'Cancel', style: 'cancel' }, { text: 'Change', onPress: () => h.setCurrency(next) }]);
   };
 

@@ -17,7 +17,8 @@ export default function BuyForm() {
   const [date, setDate] = useState(today());
   const [saving, setSaving] = useState(false);
 
-  const cents = parseMoney(amount);
+  const currency = currencyInfo(h.household?.currency ?? DEFAULT_CURRENCY);
+  const cents = parseMoney(amount, currency.code);
   const n = split.length;
   const preview = !(cents > 0) ? 'Enter the total to see each share'
     : !n ? 'Pick at least one person'
@@ -40,7 +41,7 @@ export default function BuyForm() {
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: bottom }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: t.ink, fontSize: 28, fontWeight: '700', marginBottom: 18 }} accessibilityRole="header">Add a shared buy</Text>
           <Field label="What was it?" value={item} onChangeText={setItem} placeholder="e.g. Toilet paper, 30 rolls" maxLength={60} autoFocus />
-          <Field label={`Total paid (${currencyInfo(h.household?.currency ?? DEFAULT_CURRENCY).symbol})`} value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
+          <Field label={`Total paid (${currency.symbol})`} value={amount} onChangeText={setAmount} placeholder={currency.whole ? '0' : '0.00'} keyboardType={currency.whole ? 'number-pad' : 'decimal-pad'} />
           <Choices label="Paid by" value={[paidBy]} onChange={(v) => setPaidBy(v[0])} options={h.housemates.map((m) => ({ value: m.id, label: m.name }))} />
           <Choices label="Split between" multi value={split} onChange={setSplit} options={h.housemates.map((m) => ({ value: m.id, label: m.name }))} />
           <Choices label="When" value={[date]} onChange={(v) => setDate(v[0])}

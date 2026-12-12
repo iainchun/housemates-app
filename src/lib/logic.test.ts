@@ -102,5 +102,12 @@ test('formatMoney', () => {
   assert.equal(formatMoney(-5, 'USD'), '-$0.05');
   assert.equal(formatMoney(100, 'XYZ'), 'XYZ\u00a01.00');
   assert.equal(new Set(CURRENCIES.map((c) => c.code)).size, CURRENCIES.length);
-  for (const c of CURRENCIES) assert.equal(new Intl.NumberFormat('en', { style: 'currency', currency: c.code }).resolvedOptions().maximumFractionDigits, 2, c.code);
+  for (const c of CURRENCIES) assert.equal(new Intl.NumberFormat('en', { style: 'currency', currency: c.code }).resolvedOptions().maximumFractionDigits, c.whole ? 0 : 2, c.code);
+});
+
+test('won has no cents', () => {
+  assert.equal(formatMoney(12000, 'KRW'), '₩12,000');
+  assert.equal(formatMoney(0, 'KRW'), '₩0');
+  for (const s of ['12000', '12,000', '12.000', '₩12,000']) assert.equal(parseMoney(s, 'KRW'), 12000, s);
+  for (const bad of ['12.50', '12,5', 'abc', '']) assert.ok(Number.isNaN(parseMoney(bad, 'KRW')), bad);
 });
