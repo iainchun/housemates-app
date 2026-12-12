@@ -7,7 +7,7 @@ import { sameName } from '@/lib/logic';
 import { disableReminders, enableReminders, remindersOn, syncReminders } from '@/lib/reminders';
 import { Button, Field, Hero, Row, Screen, Section, useTheme } from '@/components/ui';
 
-const PRIVACY_URL = 'https://claude.ai/artifact/TshzA8Sk8hXb7s67dKNmUH';
+const PRIVACY_URL = 'https://housemates-privacy.expo.app';
 
 /** A name that saves when you finish typing, and goes back if it's empty or can't be saved. */
 function NameField({ label, saved, maxLength, onSave }: { label: string; saved: string; maxLength: number; onSave: (name: string) => Promise<boolean> }) {

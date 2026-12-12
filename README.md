@@ -69,9 +69,19 @@ npx expo lint
    npx eas-cli@latest submit --platform android
    ```
    EAS doesn't read `.env.local` during cloud builds. Add the two `EXPO_PUBLIC_…` values as environment variables in your Expo project (expo.dev → Project → Environment variables) before building.
-4. Store listing needs: screenshots, a short description, and a **privacy policy URL** (https://claude.ai/artifact/TshzA8Sk8hXb7s67dKNmUH). If what the app stores changes, edit `PRIVACY.md`, run `python3 docs/build-privacy.py` and republish `docs/privacy.html`. The app stores housemates' first names, chores, and amounts for shared buys, plus any feedback people send (with app version and phone type). It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (Settings → Leave house and delete account), which the App Store requires.
+4. Store listing needs: screenshots, a short description, and a **privacy policy URL** (https://housemates-privacy.expo.app, see [below](#updating-the-privacy-policy)). The app stores housemates' first names, chores, and amounts for shared buys, plus any feedback people send (with app version and phone type). It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (Settings → Leave house and delete account), which the App Store requires.
 
 To test with friends before release, use `--profile preview` for an installable build, or TestFlight and Play internal testing.
+
+### Updating the privacy policy
+
+If what the app stores changes, edit `PRIVACY.md` and its date, then publish the page again:
+
+```bash
+python3 docs/build-privacy.py
+mkdir -p dist/privacy-site && cp docs/privacy.html dist/privacy-site/index.html
+EXPO_NO_DOTENV=1 npx eas-cli@latest deploy --prod --export-dir dist/privacy-site
+```
 
 ## How it works
 
