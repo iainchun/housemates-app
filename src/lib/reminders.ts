@@ -38,11 +38,17 @@ const enqueue = (job: () => Promise<void>) => {
 /** Ask for permission and turn reminders on. Returns whether they're on. */
 export async function enableReminders(): Promise<boolean> {
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Chore reminders',
-      // eslint-disable-next-line import/namespace -- re-exported enum the lint resolver misses
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
+    try {
+      await Notifications.setNotificationChannelAsync(CHANNEL, {
+        name: 'Chore reminders',
+        // eslint-disable-next-line import/namespace -- re-exported enum the lint resolver misses
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    } catch (e) {
+      // Always fails in Expo Go for SDK 58 (github.com/expo/expo/issues/53907).
+      // Reminders still arrive, on a general channel.
+      console.warn('Could not create the reminder channel', e);
+    }
   }
   const res = await Notifications.requestPermissionsAsync();
   const granted = res.granted;

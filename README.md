@@ -46,7 +46,7 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with **Expo Go** (iOS or Android). Everything in the app works in Expo Go, including the chore reminders. To try it with housemates, create a house on one phone and join with the code on another.
+Scan the QR code with **Expo Go** (iOS or Android). Everything in the app works in Expo Go, including the chore reminders. On Android, reminders can arrive a little late: the phone batches them to save battery. To try it with housemates, create a house on one phone and join with the code on another.
 
 Checks:
 

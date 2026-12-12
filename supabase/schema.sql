@@ -10,6 +10,8 @@ create table if not exists public.households (
   invite_code text not null unique,
   created_at  timestamptz not null default now()
 );
+-- Amounts are never converted; this only decides how they're shown.
+alter table public.households add column if not exists currency text not null default 'CAD' check (currency ~ '^[A-Z]{3}$');
 
 create table if not exists public.members (
   id           uuid primary key default gen_random_uuid(),
@@ -107,7 +109,9 @@ begin
 end $$;
 
 -- Create a household; the caller becomes its first member.
-create or replace function public.create_household(house_name text, my_name text)
+-- House currency is optional so older versions of the app still work.
+drop function if exists public.create_household(text, text);
+create or replace function public.create_household(house_name text, my_name text, house_currency text default 'CAD')
 returns uuid language plpgsql security definer set search_path = public as $$
 declare hid uuid;
 begin
@@ -115,7 +119,7 @@ begin
   if exists (select 1 from members where user_id = auth.uid()) then
     raise exception 'You are already in a household';
   end if;
-  insert into households (name, invite_code) values (trim(house_name), new_invite_code()) returning id into hid;
+  insert into households (name, invite_code, currency) values (trim(house_name), new_invite_code(), house_currency) returning id into hid;
   insert into members (household_id, user_id, name) values (hid, auth.uid(), trim(my_name));
   return hid;
 end $$;
@@ -214,7 +218,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'create_household(text, text)', 'preview_household(text)', 'join_household(text, uuid, text)',
+    'create_household(text, text, text)', 'preview_household(text)', 'join_household(text, uuid, text)',
     'leave_household()', 'release_member(uuid)', 'remove_member(uuid)', 'delete_my_account()'
   ] loop
     execute format('revoke execute on function public.%s from public, anon', f);

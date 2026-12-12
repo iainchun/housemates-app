@@ -1,4 +1,4 @@
-import { Platform, useColorScheme, View, Text, Pressable, TextInput, StyleSheet, type ViewStyle, type TextInputProps, type StyleProp } from 'react-native';
+import { KeyboardAvoidingView, Platform, useColorScheme, View, Text, Pressable, TextInput, StyleSheet, type ViewStyle, type TextInputProps, type StyleProp } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
@@ -145,7 +145,18 @@ export function Choices<T extends string | number>({ label, options, value, onCh
 
 export function Screen({ children }: { children: ReactNode }) {
   const t = useTheme();
-  return <View style={{ flex: 1, backgroundColor: t.bg }}>{children}</View>;
+  const style = { flex: 1, backgroundColor: t.bg };
+  // Android draws the app behind the keyboard, so every screen makes room for it here.
+  // On iPhone, screens with text boxes handle the keyboard themselves.
+  return Platform.OS === 'android'
+    ? <KeyboardAvoidingView behavior="padding" style={style}>{children}</KeyboardAvoidingView>
+    : <View style={style}>{children}</View>;
+}
+
+/** Space below the last button, clear of the home bar or Android's navigation buttons. */
+export function useBottomSpace() {
+  const insets = useSafeAreaInsets();
+  return 40 + (Platform.OS === 'android' ? insets.bottom : 0);
 }
 
 // Modals are a card below the status bar on iOS, but fill the whole screen on Android.

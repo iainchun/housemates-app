@@ -38,6 +38,16 @@ await q(`insert into auth.users values ('00000000-0000-0000-0000-00000000000d')`
 await as('00000000-0000-0000-0000-00000000000d', ()=>q(`select create_household('Elm St','Maya')`));
 ok((await q(`select count(*)::int n from members where name='Maya'`)).rows[0].n===2, 'the same name is fine in a different house');
 await q(`delete from households where name='Elm St'`);
+// currency: optional when creating a house, and only the house can change it
+ok((await q(`select currency from households where id=$1`,[hid])).rows[0].currency==='CAD', 'older apps create houses in CAD');
+await fails(()=>as('00000000-0000-0000-0000-00000000000d', ()=>q(`select create_household('Oak St','Di','euros')`)), 'a made-up currency is refused');
+await as('00000000-0000-0000-0000-00000000000d', ()=>q(`select create_household('Oak St','Di','EUR')`));
+ok((await q(`select currency from households where name='Oak St'`)).rows[0].currency==='EUR', 'a house can start in another currency');
+await q(`delete from households where name='Oak St'`);
+await as(B, ()=>q(`update households set currency='GBP' where id=$1`,[hid]));
+ok((await q(`select currency from households where id=$1`,[hid])).rows[0].currency==='GBP', 'a housemate can change the currency');
+await as(C, ()=>q(`update households set currency='USD' where id=$1`,[hid]));
+ok((await q(`select currency from households where id=$1`,[hid])).rows[0].currency==='GBP', 'an outsider cannot change the currency');
 // chores + buys
 const ch = (await as(A, ()=>q(`insert into chores(household_id,name,freq_type,mode,people) values($1,'Dishes','daily','rotate',array(select id from members)) returning id`,[hid]))).rows[0].id;
 await as(B, ()=>q(`insert into chore_done(household_id,chore_id,date) values($1,$2,current_date)`,[hid,ch]));

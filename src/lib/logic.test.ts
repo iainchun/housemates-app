@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { occurrence, assignee, dueOn, shares, balances, settleUp, parseMoney, addDays, sameName, formatClock, parseClock, type Chore, type Member } from './logic.ts';
+import { occurrence, assignee, dueOn, shares, balances, settleUp, CURRENCIES, formatMoney, parseMoney, addDays, sameName, formatClock, parseClock, type Chore, type Member } from './logic.ts';
 
 const members: Member[] = ['Maya', 'Jordan', 'Sam', 'Priya'].map((name, i) => ({ id: `m${i + 1}`, name, userId: null }));
 const chore = (c: Partial<Chore>): Chore => ({ id: 'c', name: 'x', freq: { type: 'daily' }, mode: 'rotate', people: ['m1', 'm2', 'm3', 'm4'], start: '2026-12-01', ...c });
@@ -78,6 +78,8 @@ test('parseMoney', () => {
   assert.equal(parseMoney('1,234'), 123400);
   assert.equal(parseMoney('1,234.50'), 123450);
   assert.equal(parseMoney('1.234,50'), 123450);
+  assert.equal(parseMoney('1.234'), 123400);
+  assert.equal(parseMoney('kr 12,50'), 1250);
   for (const bad of ['abc', '', '.', '1.2.3']) assert.ok(Number.isNaN(parseMoney(bad)), bad);
 });
 
@@ -89,4 +91,23 @@ test('names match whatever the capitals or spaces around them', () => {
 test('reminder times survive saving, and bad ones become 8:00', () => {
   for (const t of [{ hour: 0, minute: 0 }, { hour: 7, minute: 5 }, { hour: 23, minute: 59 }]) assert.deepEqual(parseClock(formatClock(t)), t);
   for (const bad of [null, '', '24:00', '7:5', '08:60', 'on']) assert.deepEqual(parseClock(bad), { hour: 8, minute: 0 });
+});
+
+test('formatMoney', () => {
+  assert.equal(formatMoney(625, 'CAD'), '$6.25');
+  assert.equal(formatMoney(0, 'EUR'), '€0.00');
+  assert.equal(formatMoney(123456789, 'GBP'), '£1,234,567.89');
+  assert.equal(formatMoney(123450, 'SEK'), 'kr\u00a01,234.50');
+  assert.equal(formatMoney(100, 'BRL'), 'R$1.00');
+  assert.equal(formatMoney(-5, 'USD'), '-$0.05');
+  assert.equal(formatMoney(100, 'XYZ'), 'XYZ\u00a01.00');
+  assert.equal(new Set(CURRENCIES.map((c) => c.code)).size, CURRENCIES.length);
+  for (const c of CURRENCIES) assert.equal(new Intl.NumberFormat('en', { style: 'currency', currency: c.code }).resolvedOptions().maximumFractionDigits, c.whole ? 0 : 2, c.code);
+});
+
+test('won has no cents', () => {
+  assert.equal(formatMoney(12000, 'KRW'), '₩12,000');
+  assert.equal(formatMoney(0, 'KRW'), '₩0');
+  for (const s of ['12000', '12,000', '12.000', '₩12,000']) assert.equal(parseMoney(s, 'KRW'), 12000, s);
+  for (const bad of ['12.50', '12,5', 'abc', '']) assert.ok(Number.isNaN(parseMoney(bad, 'KRW')), bad);
 });

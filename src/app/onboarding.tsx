@@ -2,16 +2,19 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useHousehold, type Preview } from '@/lib/household';
 import { sameName } from '@/lib/logic';
-import { Button, Choices, Field, Hero, Screen, Section, useTheme } from '@/components/ui';
+import { CurrencyPicker, phoneCurrency } from '@/components/currency';
+import { Button, Choices, Field, Hero, Screen, Section, useBottomSpace, useTheme } from '@/components/ui';
 
 type Step = 'start' | 'create' | 'code' | 'pick';
 
 export default function Onboarding() {
   const h = useHousehold();
   const t = useTheme();
+  const bottom = useBottomSpace();
   const [step, setStep] = useState<Step>('start');
   const [houseName, setHouseName] = useState('');
   const [myName, setMyName] = useState('');
+  const [currency, setCurrency] = useState(phoneCurrency);
   const [code, setCode] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [claim, setClaim] = useState<string>('new');
@@ -20,7 +23,7 @@ export default function Onboarding() {
   const create = async () => {
     if (!houseName.trim() || !myName.trim()) return Alert.alert('Fill in both names');
     setBusy(true);
-    await h.createHousehold(houseName, myName);
+    await h.createHousehold(houseName, myName, currency);
     setBusy(false);
   };
 
@@ -58,7 +61,7 @@ export default function Onboarding() {
   return (
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: bottom }}>
           <Hero eyebrow="Housemates" title={titles[step]}
             sub={step === 'start' ? 'See what you need to do today, and split the toilet paper fairly.' : undefined} />
 
@@ -75,6 +78,7 @@ export default function Onboarding() {
             <Section>
               <Field label="House name" value={houseName} onChangeText={setHouseName} placeholder="e.g. Maple St. house" maxLength={40} autoFocus />
               <Field label="Your name" value={myName} onChangeText={setMyName} placeholder="What your housemates call you" maxLength={24} />
+              <CurrencyPicker value={currency} onChange={setCurrency} />
               <View style={{ gap: 10 }}>
                 <Button label={busy ? 'Creating…' : 'Create house'} onPress={create} disabled={busy} />
                 <Button label="Back" kind="ghost" onPress={() => setStep('start')} />

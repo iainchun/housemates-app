@@ -16,7 +16,7 @@ Housemates is run by Iain Chun ("we"). Questions or requests: [iainchun03@gmail.
 
 **What you and your housemates add**
 
-- The house name and its invite code
+- The house name, its currency and its invite code
 - Housemates' names. A housemate can add your name before you join.
 - Chores, whose turn it is, and who marked them done
 - Shared buys and payments: the item, the amount, the date, who paid, and who it's split between

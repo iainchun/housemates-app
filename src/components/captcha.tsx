@@ -50,7 +50,7 @@ export function CaptchaCheck() {
 
   if (!captchaSiteKey || !visible) return null;
   return (
-    <Modal animationType="fade" onRequestClose={cancel}>
+    <Modal animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={cancel}>
       <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 16 }}>
         <View style={{ paddingHorizontal: 20, gap: 6 }}>
           <Text style={{ color: t.ink, fontSize: 26, fontWeight: '700' }} accessibilityRole="header">Quick check</Text>
