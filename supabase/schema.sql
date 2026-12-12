@@ -72,6 +72,18 @@ create table if not exists public.payments (
 );
 create index if not exists payments_household on public.payments(household_id);
 
+-- Suggestions and bug reports. The app can only add them; read them in the Supabase dashboard.
+create table if not exists public.feedback (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid default auth.uid() references auth.users(id) on delete set null,
+  kind        text not null check (kind in ('suggestion','bug')),
+  message     text not null check (char_length(btrim(message)) between 1 and 1000),
+  app_version text check (char_length(app_version) <= 40),
+  platform    text check (char_length(platform) <= 40),
+  created_at  timestamptz not null default now()
+);
+create index if not exists feedback_user on public.feedback(user_id);
+
 -- ---------- helpers ----------
 create or replace function public.is_member(hid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
@@ -215,6 +227,10 @@ revoke all on public.households, public.members, public.chores, public.chore_don
 grant select, update on public.households to authenticated;
 grant select, insert, update, delete on public.members, public.chores, public.chore_done, public.buys, public.payments to authenticated;
 
+-- Feedback is write-only, and the sender and time are filled in by the database.
+revoke all on public.feedback from anon, authenticated;
+grant insert (kind, message, app_version, platform) on public.feedback to authenticated;
+
 -- ---------- row level security ----------
 alter table public.households enable row level security;
 alter table public.members    enable row level security;
@@ -222,6 +238,7 @@ alter table public.chores     enable row level security;
 alter table public.chore_done enable row level security;
 alter table public.buys       enable row level security;
 alter table public.payments   enable row level security;
+alter table public.feedback   enable row level security;
 
 drop policy if exists "read own household" on public.households;
 create policy "read own household" on public.households for select using (is_member(id));
@@ -236,6 +253,9 @@ begin
     execute format('create policy "household access" on public.%I for all using (is_member(household_id)) with check (is_member(household_id))', t);
   end loop;
 end $$;
+
+drop policy if exists "send feedback" on public.feedback;
+create policy "send feedback" on public.feedback for insert to authenticated with check (user_id = (select auth.uid()));
 
 -- Members you add by hand can't be given someone else's account.
 create or replace function public.members_guard()

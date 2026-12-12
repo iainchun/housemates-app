@@ -11,7 +11,7 @@ Built with Expo SDK 58 (React Native, Expo Router) and Supabase (Postgres, live 
 | **Today** | Your chores for today: tap to tick one off. Also shows everyone else's chores for today (you can mark theirs done), your next 6 days, and a nudge if you owe money. |
 | **Shared buys** | Add a buy (item, total, who paid, who it's split between). Shows balances, the fewest payments needed to settle up, and **Mark paid**. History lets you delete a buy or payment. |
 | **House** | Housemates, chores (add or edit: every day, certain weekdays, or every N days; take turns or one person). |
-| **Settings** | Invite code (share or copy), your name, an 8 a.m. reminder on days you have chores, house name, leave, delete account. |
+| **Settings** | Invite code (share or copy), your name, an 8 a.m. reminder on days you have chores, house name, suggestions and bug reports, leave, delete account. |
 | **Onboarding** | Start a house, or join with a 6-character code. When joining, you can pick a name someone already added for you. |
 
 Each phone signs in anonymously the first time it opens the app, so nobody needs an email or password. Changes appear on every housemate's phone straight away.
@@ -69,7 +69,7 @@ npx expo lint
    npx eas-cli@latest submit --platform android
    ```
    EAS doesn't read `.env.local` during cloud builds. Add the two `EXPO_PUBLIC_…` values as environment variables in your Expo project (expo.dev → Project → Environment variables) before building.
-4. Store listing needs: screenshots, a short description, and a **privacy policy URL**. The app stores housemates' first names, chores, and amounts for shared buys. It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (Settings → Delete my account), which the App Store requires.
+4. Store listing needs: screenshots, a short description, and a **privacy policy URL**. The app stores housemates' first names, chores, and amounts for shared buys, plus any feedback people send (with app version and phone type). It uses no tracking and no ads. If CAPTCHA is on, the policy should also mention hCaptcha, which handles device and network data to spot bots. Account deletion is built in (Settings → Delete my account), which the App Store requires.
 
 To test with friends before release, use `--profile preview` for an installable build, or TestFlight and Play internal testing.
 
@@ -81,6 +81,8 @@ To test with friends before release, use `--profile preview` for an installable 
 - `supabase/schema.sql`: tables, row-level security, and the `create_household`, `preview_household`, `join_household`, `release_member`, `remove_member`, `leave_household` and `delete_my_account` functions.
 
 **Whose turn is it?** Each chore counts how many times it has come up since its start date. Turn number N goes to the Nth person in its list, cycling round. Removing someone just skips them.
+
+**Reading feedback:** suggestions and bug reports from Settings are saved in the `feedback` table. Read them in Supabase under Table Editor. Nobody can read them from the app.
 
 **Two people with the same name?** Each name can only be used once per house, so the second Alex becomes something like Alex K. Anyone can change their own name in Settings.
 
