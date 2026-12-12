@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { occurrence, assignee, dueOn, shares, balances, settleUp, parseMoney, addDays, type Chore, type Member } from './logic.ts';
+import { occurrence, assignee, dueOn, shares, balances, settleUp, parseMoney, addDays, sameName, type Chore, type Member } from './logic.ts';
 
 const members: Member[] = ['Maya', 'Jordan', 'Sam', 'Priya'].map((name, i) => ({ id: `m${i + 1}`, name, userId: null }));
 const chore = (c: Partial<Chore>): Chore => ({ id: 'c', name: 'x', freq: { type: 'daily' }, mode: 'rotate', people: ['m1', 'm2', 'm3', 'm4'], start: '2026-12-01', ...c });
@@ -79,4 +79,9 @@ test('parseMoney', () => {
   assert.equal(parseMoney('1,234.50'), 123450);
   assert.equal(parseMoney('1.234,50'), 123450);
   for (const bad of ['abc', '', '.', '1.2.3']) assert.ok(Number.isNaN(parseMoney(bad)), bad);
+});
+
+test('names match whatever the capitals or spaces around them', () => {
+  assert.ok(sameName('Alex', ' alex '));
+  assert.ok(!sameName('Alex', 'Alex K'));
 });

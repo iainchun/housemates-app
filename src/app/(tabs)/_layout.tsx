@@ -17,6 +17,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: ({ color, size }) => <Ionicons name="checkbox-outline" color={color as string} size={size} /> }} />
       <Tabs.Screen name="buys" options={{ title: 'Shared buys', tabBarIcon: ({ color, size }) => <Ionicons name="bag-handle-outline" color={color as string} size={size} /> }} />
       <Tabs.Screen name="house" options={{ title: 'House', tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" color={color as string} size={size} /> }} />
+      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Ionicons name="settings-outline" color={color as string} size={size} /> }} />
     </Tabs>
   );
 }

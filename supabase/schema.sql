@@ -22,6 +22,8 @@ create table if not exists public.members (
 alter table public.members add column if not exists left_at timestamptz;
 create unique index if not exists members_one_household_per_user on public.members(user_id) where user_id is not null;
 create index if not exists members_household on public.members(household_id);
+-- No two people in a house with the same name, ignoring capitals. Includes people who moved out, as they're still in balances.
+create unique index if not exists members_name_per_house on public.members(household_id, lower(btrim(name)));
 
 create table if not exists public.chores (
   id           uuid primary key default gen_random_uuid(),
@@ -132,6 +134,9 @@ begin
       where id = claim_member and household_id = hid and user_id is null;
     if not found then raise exception 'That name is already taken'; end if;
   else
+    if exists (select 1 from members where household_id = hid and lower(btrim(name)) = lower(btrim(my_name))) then
+      raise exception 'Someone in this house already has that name. Try adding a last initial.';
+    end if;
     insert into members (household_id, user_id, name) values (hid, auth.uid(), trim(my_name));
   end if;
   return hid;

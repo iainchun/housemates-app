@@ -139,7 +139,9 @@ function useProvideHousehold() {
   const run = useCallback(async (p: PromiseLike<{ error: any }>) => {
     const { error } = await p;
     if (error) {
-      Alert.alert('That didn’t save', error.message ?? String(error));
+      // Two people can pick the same name at the same moment; the database lets only one through.
+      const nameTaken = error.code === '23505' && error.message?.includes('members_name_per_house');
+      Alert.alert('That didn’t save', nameTaken ? 'Someone in this house already has that name. Try adding a last initial.' : error.message ?? String(error));
       return false;
     }
     refreshSoon();
@@ -189,6 +191,7 @@ function useProvideHousehold() {
     addMember: (name: string) => run(supabase.from('members').insert({ household_id: hidOrThrow(), name: name.trim() })),
     removeMember: (id: string) => run(supabase.rpc('remove_member', { member: id })),
     releaseMember: (id: string) => run(supabase.rpc('release_member', { member: id })),
+    renameMe: (name: string) => run(supabase.from('members').update({ name: name.trim() }).eq('id', s.me!)),
     renameHousehold: (name: string) => run(supabase.from('households').update({ name: name.trim() }).eq('id', hidOrThrow())),
     createHousehold: async (houseName: string, myName: string) => {
       const ok = await run(supabase.rpc('create_household', { house_name: houseName.trim(), my_name: myName.trim() }));
