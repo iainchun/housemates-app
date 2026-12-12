@@ -10,8 +10,9 @@ create publication supabase_realtime;
 grant usage on schema public, auth to authenticated; grant execute on function auth.uid() to authenticated;
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a'),('00000000-0000-0000-0000-00000000000b'),('00000000-0000-0000-0000-00000000000c');
 `);
-await db.exec(fs.readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
-await db.exec(`grant select,insert,update,delete on all tables in schema public to authenticated;`);
+const schema = fs.readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
+await db.exec(schema);
+await db.exec(schema);   // running it again must be safe
 const A='00000000-0000-0000-0000-00000000000a',B='00000000-0000-0000-0000-00000000000b',C='00000000-0000-0000-0000-00000000000c';
 async function as(uid, fn){ await db.exec(`set role authenticated; select set_config('test.uid','${uid}',false);`); try { return await fn(); } finally { await db.exec('reset role'); } }
 const ok=(c,m)=>{ if(!c) throw new Error('FAIL: '+m); console.log('ok -',m); };
@@ -45,8 +46,26 @@ await as(C, ()=>q(`select join_household($1,$2,'')`,[code,mJ]));
 ok((await q(`select user_id from members where id=$1`,[mJ])).rows[0].user_id===C, 'freed name can be claimed again');
 await fails(()=>as(B, ()=>q(`select join_household($1,$2,'')`,[code,mJ])), 'claimed name cannot be taken twice');
 await as(A, ()=>q(`update households set name='Maple Street' where id=$1`,[hid]));
+// live updates need full row data for deletes
+ok((await q(`select count(*)::int n from pg_class where relnamespace='public'::regnamespace and relkind='r' and relreplident='f'`)).rows[0].n===6, 'deletes are broadcast for all 6 tables');
+await db.exec('set role anon'); await fails(()=>q(`select * from preview_household($1)`,[code]), 'signed-out callers get nothing'); await db.exec('reset role');
+// removing people: B is outside the house by now
+await fails(()=>as(B, ()=>q(`select remove_member($1)`,[mA])), 'outsider cannot remove a housemate');
+const add = async (n)=>(await as(A, ()=>q(`insert into members(household_id,name) values($1,$2) returning id`,[hid,n]))).rows[0].id;
+const mS=await add('Sam'), mP=await add('Priya');
+await as(A, ()=>q(`update chores set people = people || array[$1,$2]::uuid[]`,[mS,mP]));
+await as(A, ()=>q(`insert into buys(household_id,item,amount_cents,paid_by,split) values($1,'Soap',500,$2,array[$2,$3]::uuid[])`,[hid,mA,mS]));
+await as(A, ()=>q(`select remove_member($1)`,[mS]));
+await as(A, ()=>q(`select remove_member($1)`,[mP]));
+const gone=(await q(`select id, left_at from members where id in ($1,$2)`,[mS,mP])).rows;
+ok(gone.length===1 && gone[0].id===mS && gone[0].left_at, 'someone in shared buys is marked moved out; others are deleted');
+const turn=async()=>(await q(`select people from chores where id=$1`,[ch])).rows[0].people;
+ok(!(await turn()).some(p=>p===mS||p===mP), 'removed people are off the rotation');
 await as(A, ()=>q(`select leave_household()`));
+ok(!(await turn()).includes(mA), 'leaving takes you off the rotation');
 ok((await as(A, ()=>q(`select count(*)::int n from households`))).rows[0].n===0, 'after leaving, A no longer sees the house');
+await as(A, ()=>q(`select join_household($1,$2,'')`,[code,mA]));
+ok((await q(`select left_at from members where id=$1`,[mA])).rows[0].left_at===null, 'coming back with the code undoes moving out');
 await as(C, ()=>q(`select delete_my_account()`));
 ok((await q(`select user_id from members where id=$1`,[mJ])).rows[0].user_id===null && (await q(`select count(*)::int n from auth.users where id=$1`,[C])).rows[0].n===0, 'deleting account removes user, keeps name for balances');
 console.log('ALL SQL TESTS PASSED');

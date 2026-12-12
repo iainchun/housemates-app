@@ -19,6 +19,14 @@ export const remindersOn = () => {
   try { return localStorage.getItem(PREF) === 'on'; } catch { return false; }
 };
 
+// One at a time: overlapping syncs would schedule the same reminder twice.
+let queue: Promise<void> = Promise.resolve();
+const enqueue = (job: () => Promise<void>) => {
+  const next = queue.then(job);
+  queue = next.catch(() => {});
+  return next;
+};
+
 /** Ask for permission and turn reminders on. Returns whether they're on. */
 export async function enableReminders(): Promise<boolean> {
   if (Platform.OS === 'android') {
@@ -36,11 +44,17 @@ export async function enableReminders(): Promise<boolean> {
 
 export async function disableReminders() {
   try { localStorage.setItem(PREF, 'off'); } catch {}
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await clearReminders();
 }
 
+/** Cancels what's scheduled but keeps the on/off choice (used when you leave a house). */
+export const clearReminders = () => enqueue(() => Notifications.cancelAllScheduledNotificationsAsync());
+
 /** Schedules one 8 a.m. notification for each of the next 7 days that has chores for me. */
-export async function syncReminders(me: string, chores: Chore[], members: Member[], done: Set<string>) {
+export const syncReminders = (me: string, chores: Chore[], members: Member[], done: Set<string>) =>
+  enqueue(() => schedule(me, chores, members, done));
+
+async function schedule(me: string, chores: Chore[], members: Member[], done: Set<string>) {
   if (!remindersOn()) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
   const now = Date.now();

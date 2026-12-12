@@ -66,9 +66,11 @@ To test with friends before release, use `--profile preview` for an installable 
 - `src/lib/logic.ts`: plain functions with no app code. They work out which chore falls on which day, whose turn it is, even splits (leftover cents are spread out), balances, and settle-up.
 - `src/lib/household.tsx`: loads the house from Supabase and listens for live changes. It holds every action (tick a chore, add a buy, and so on).
 - `src/lib/reminders.ts`: schedules a local 8 a.m. notification for each of the next 7 days that has chores for you. These are rescheduled whenever chores change.
-- `supabase/schema.sql`: tables, row-level security, and the `create_household`, `preview_household`, `join_household`, `release_member`, `leave_household` and `delete_my_account` functions.
+- `supabase/schema.sql`: tables, row-level security, and the `create_household`, `preview_household`, `join_household`, `release_member`, `remove_member`, `leave_household` and `delete_my_account` functions.
 
 **Whose turn is it?** Each chore counts how many times it has come up since its start date. Turn number N goes to the Nth person in its list, cycling round. Removing someone just skips them.
+
+**Someone moved out?** Open House → that person → *Remove*. They come off every chore and new buys, and stay in Balances until they're settled up. Leaving the house yourself does the same.
 
 **Reinstalled the app?** The phone gets a new anonymous account. Another housemate opens House → that person → *Free up name*. Then you can join again with the code and pick your name.
 

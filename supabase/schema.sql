@@ -1,5 +1,5 @@
 -- Housemates database schema
--- Run this once in Supabase: Dashboard > SQL Editor > New query > paste > Run.
+-- Run this in Supabase (safe to run again after an update): Dashboard > SQL Editor > New query > paste > Run.
 -- Also turn on Authentication > Sign In / Providers > "Allow anonymous sign-ins".
 
 
@@ -18,6 +18,8 @@ create table if not exists public.members (
   name         text not null check (char_length(name) between 1 and 24),
   created_at   timestamptz not null default now()
 );
+-- Set when someone moves out. Their row stays so past shared buys still add up.
+alter table public.members add column if not exists left_at timestamptz;
 create unique index if not exists members_one_household_per_user on public.members(user_id) where user_id is not null;
 create index if not exists members_household on public.members(household_id);
 
@@ -126,7 +128,7 @@ begin
   select id into hid from households where invite_code = upper(trim(code));
   if hid is null then raise exception 'No household with that code'; end if;
   if claim_member is not null then
-    update members set user_id = auth.uid()
+    update members set user_id = auth.uid(), left_at = null
       where id = claim_member and household_id = hid and user_id is null;
     if not found then raise exception 'That name is already taken'; end if;
   else
@@ -135,11 +137,38 @@ begin
   return hid;
 end $$;
 
+-- Marks someone as moved out: off every rotation, name kept for balances.
+-- Not security definer, so it only has the rights of whoever calls it.
+create or replace function public.move_out(member uuid)
+returns void language plpgsql set search_path = public as $$
+begin
+  update chores set people = array_remove(people, member) where member = any(people);
+  update members set user_id = null, left_at = now() where id = member;
+end $$;
+
 -- Leave the household (your name stays so shared-buy history still adds up).
 create or replace function public.leave_household()
-returns void language sql security definer set search_path = public as $$
-  update members set user_id = null where user_id = auth.uid();
-$$;
+returns void language plpgsql security definer set search_path = public as $$
+declare mid uuid;
+begin
+  select id into mid from members where user_id = auth.uid();
+  if mid is not null then perform move_out(mid); end if;
+end $$;
+
+-- Take a housemate out of the house. If they're part of any shared buy or
+-- payment they're marked as moved out; otherwise they're deleted.
+create or replace function public.remove_member(member uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from members where id = member and is_member(household_id)) then
+    raise exception 'Not in your household';
+  end if;
+  perform move_out(member);
+  if not exists (select 1 from buys where paid_by = member or member = any(split))
+     and not exists (select 1 from payments where member in (from_member, to_member)) then
+    delete from members where id = member;
+  end if;
+end $$;
 
 -- A housemate who reinstalled the app gets a new account: anyone in the house
 -- can free up their name so they can claim it again with the invite code.
@@ -157,15 +186,28 @@ create or replace function public.delete_my_account()
 returns void language plpgsql security definer set search_path = public, auth as $$
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
+  perform leave_household();
   delete from auth.users where id = auth.uid();
 end $$;
 
-grant execute on function public.release_member(uuid) to authenticated;
-grant execute on function public.delete_my_account() to authenticated;
-grant execute on function public.create_household(text, text) to authenticated;
-grant execute on function public.preview_household(text) to authenticated;
-grant execute on function public.join_household(text, uuid, text) to authenticated;
-grant execute on function public.leave_household() to authenticated;
+-- ---------- who can call what ----------
+-- Supabase is moving to "nothing is exposed unless you grant it", so be explicit.
+-- Everyone in the app is signed in (anonymously), so the anon role gets nothing.
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'create_household(text, text)', 'preview_household(text)', 'join_household(text, uuid, text)',
+    'leave_household()', 'release_member(uuid)', 'remove_member(uuid)', 'delete_my_account()'
+  ] loop
+    execute format('revoke execute on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+grant execute on function public.is_member(uuid) to authenticated;
+revoke all on public.households, public.members, public.chores, public.chore_done, public.buys, public.payments from anon;
+grant select, update on public.households to authenticated;
+grant select, insert, update, delete on public.members, public.chores, public.chore_done, public.buys, public.payments to authenticated;
 
 -- ---------- row level security ----------
 alter table public.households enable row level security;
@@ -212,6 +254,8 @@ do $$
 declare t text;
 begin
   foreach t in array array['households','members','chores','chore_done','buys','payments'] loop
+    -- Without this, "deleted" events never reach the other phones.
+    execute format('alter table public.%I replica identity full', t);
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);
     exception when duplicate_object then null;

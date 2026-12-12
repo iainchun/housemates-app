@@ -1,5 +1,6 @@
-import { useColorScheme, View, Text, Pressable, TextInput, StyleSheet, type ViewStyle, type TextInputProps, type StyleProp } from 'react-native';
+import { Platform, useColorScheme, View, Text, Pressable, TextInput, StyleSheet, type ViewStyle, type TextInputProps, type StyleProp } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 
 const light = { bg: '#ffffff', card: '#f5f3ec', ink: '#1d1b16', mut: '#6b675c', line: '#e7e3d7', sun: '#ffd23f', sunInk: '#1d1b16', acc: '#2f4bff', accInk: '#ffffff', good: '#1d7f47', bad: '#c8341f' };
@@ -146,3 +147,10 @@ export function Screen({ children }: { children: ReactNode }) {
   const t = useTheme();
   return <View style={{ flex: 1, backgroundColor: t.bg }}>{children}</View>;
 }
+
+// Modals are a card below the status bar on iOS, but fill the whole screen on Android.
+export function useModalTop() {
+  const insets = useSafeAreaInsets();
+  return 20 + (Platform.OS === 'android' ? insets.top : 0);
+}
+export const ModalStatusBar = () => (Platform.OS === 'android' ? <StatusBar style="auto" /> : null);

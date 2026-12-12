@@ -74,5 +74,9 @@ test('balances and settle-up bring everyone to zero', () => {
 test('parseMoney', () => {
   assert.equal(parseMoney('$28.99'), 2899);
   assert.equal(parseMoney('12.5'), 1250);
-  assert.ok(Number.isNaN(parseMoney('abc')));
+  assert.equal(parseMoney('12,50'), 1250);
+  assert.equal(parseMoney('1,234'), 123400);
+  assert.equal(parseMoney('1,234.50'), 123450);
+  assert.equal(parseMoney('1.234,50'), 123450);
+  for (const bad of ['abc', '', '.', '1.2.3']) assert.ok(Number.isNaN(parseMoney(bad)), bad);
 });

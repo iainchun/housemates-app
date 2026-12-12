@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useHousehold, useNames } from '@/lib/household';
-import { addDays, balances, dueOn, formatMoney, freqText, parseDay, today, type Due } from '@/lib/logic';
+import { addDays, balances, dueOn, formatMoney, freqText, parseDay, type Due } from '@/lib/logic';
 import { Avatar, Empty, Hero, Row, Screen, Section, SmallButton, useTheme } from '@/components/ui';
 
 const longDate = (d: string) => parseDay(d).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -33,15 +33,15 @@ export default function Today() {
   const h = useHousehold();
   const name = useNames();
   const t = useTheme();
-  const day = today();
+  const day = h.day;
   const idx = (id: string) => h.members.findIndex((m) => m.id === id);
 
   const { mine, others, upcoming } = useMemo(() => {
-    const list = dueOn(day, h.chores, h.members, h.done);
+    const list = dueOn(day, h.chores, h.housemates, h.done);
     const up: Due[] = [];
-    for (let i = 1; i <= 6; i++) up.push(...dueOn(addDays(day, i), h.chores, h.members, h.done).filter((d) => d.who === h.me));
+    for (let i = 1; i <= 6; i++) up.push(...dueOn(addDays(day, i), h.chores, h.housemates, h.done).filter((d) => d.who === h.me));
     return { mine: list.filter((d) => d.who === h.me), others: list.filter((d) => d.who !== h.me), upcoming: up };
-  }, [day, h.chores, h.members, h.done, h.me]);
+  }, [day, h.chores, h.housemates, h.done, h.me]);
 
   const owe = -(balances(h.members, h.buys, h.payments)[h.me ?? ''] ?? 0);
   const left = mine.filter((d) => !d.done).length;
@@ -58,7 +58,7 @@ export default function Today() {
         <Hero eyebrow={longDate(day)} title={title} sub={`${name(h.me)} · ${h.household?.name ?? ''}`} />
 
         <Section title="Your list">
-          {mine.length ? mine.map((d) => <ChoreCard key={d.chore.id} d={d} members={h.members} onToggle={() => toggle(d)} />)
+          {mine.length ? mine.map((d) => <ChoreCard key={d.chore.id} d={d} members={h.housemates} onToggle={() => toggle(d)} />)
             : <Empty>{h.chores.length ? 'You’re free today. Enjoy it.' : 'No chores yet. Add some in the House tab.'}</Empty>}
         </Section>
 

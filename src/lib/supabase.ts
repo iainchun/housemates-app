@@ -23,7 +23,14 @@ AppState.addEventListener('change', (state) => {
 });
 
 /** Every phone gets an anonymous account the first time it opens the app. */
-export async function ensureSignedIn(): Promise<string> {
+let signingIn: Promise<string> | null = null;
+export function ensureSignedIn(): Promise<string> {
+  // Shared, so two loads at once can't create two accounts.
+  signingIn ??= signIn().finally(() => { signingIn = null; });
+  return signingIn;
+}
+
+async function signIn(): Promise<string> {
   const { data } = await supabase.auth.getSession();
   if (data.session) return data.session.user.id;
   const { data: signed, error } = await supabase.auth.signInAnonymously();

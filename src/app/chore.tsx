@@ -3,7 +3,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'r
 import { router, useLocalSearchParams } from 'expo-router';
 import { useHousehold } from '@/lib/household';
 import { addDays, DAY_NAMES, parseDay, today, type Freq } from '@/lib/logic';
-import { Button, Choices, Field, Screen, useTheme } from '@/components/ui';
+import { Button, Choices, Field, ModalStatusBar, Screen, useModalTop, useTheme } from '@/components/ui';
 
 type FreqType = Freq['type'];
 
@@ -11,6 +11,7 @@ export default function ChoreForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const h = useHousehold();
   const t = useTheme();
+  const top = useModalTop();
   const existing = h.chores.find((c) => c.id === id);
 
   const [name, setName] = useState(existing?.name ?? '');
@@ -18,7 +19,7 @@ export default function ChoreForm() {
   const [days, setDays] = useState<number[]>(existing?.freq.type === 'weekly' ? existing.freq.days : [parseDay(today()).getDay()]);
   const [every, setEvery] = useState(String(existing?.freq.type === 'interval' ? existing.freq.every : 3));
   const [mode, setMode] = useState<'rotate' | 'fixed'>(existing?.mode ?? 'rotate');
-  const [people, setPeople] = useState<string[]>(existing?.people.filter((p) => h.members.some((m) => m.id === p)) ?? h.members.map((m) => m.id));
+  const [people, setPeople] = useState<string[]>(existing?.people.filter((p) => h.housemates.some((m) => m.id === p)) ?? h.housemates.map((m) => m.id));
   const [start, setStart] = useState(existing?.start ?? today());
   const [saving, setSaving] = useState(false);
 
@@ -34,7 +35,7 @@ export default function ChoreForm() {
     const n = Math.max(2, Math.min(90, parseInt(every, 10) || 3));
     const freq: Freq = type === 'weekly' ? { type, days } : type === 'interval' ? { type, every: n } : { type: 'daily' };
     // keep turn order the same as the housemates list
-    const ordered = h.members.map((m) => m.id).filter((m) => people.includes(m));
+    const ordered = h.housemates.map((m) => m.id).filter((m) => people.includes(m));
     setSaving(true);
     const ok = await h.saveChore({ id: existing?.id, name, freq, mode, people: ordered, start });
     setSaving(false);
@@ -48,8 +49,9 @@ export default function ChoreForm() {
 
   return (
     <Screen>
+      <ModalStatusBar />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: top, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: t.ink, fontSize: 28, fontWeight: '700', marginBottom: 18 }} accessibilityRole="header">{existing ? 'Edit chore' : 'New chore'}</Text>
           <Field label="Chore" value={name} onChangeText={setName} placeholder="e.g. Clean the fridge" maxLength={60} autoFocus={!existing} />
           <Choices label="How often" value={[type]} onChange={(v) => setType(v[0])}
@@ -58,7 +60,7 @@ export default function ChoreForm() {
           {type === 'interval' ? <Field label="Every how many days" value={every} onChangeText={setEvery} keyboardType="number-pad" maxLength={2} /> : null}
           <Choices label="Who does it" value={[mode]} onChange={(v) => { setMode(v[0]); if (v[0] === 'fixed') setPeople((p) => p.slice(0, 1)); }}
             options={[{ value: 'rotate', label: 'Take turns' }, { value: 'fixed', label: 'Always the same person' }]} />
-          <Choices multi={mode === 'rotate'} value={people} onChange={setPeople} options={h.members.map((m) => ({ value: m.id, label: m.name }))} />
+          <Choices multi={mode === 'rotate'} value={people} onChange={setPeople} options={h.housemates.map((m) => ({ value: m.id, label: m.name }))} />
           <Choices label="Starting" value={[start]} onChange={(v) => setStart(v[0])} options={startOptions} />
           <View style={{ gap: 10, marginTop: 8 }}>
             <Button label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving} />

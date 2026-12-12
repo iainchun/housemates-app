@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { supabase, ensureSignedIn, isConfigured } from './supabase';
-import { addDays, doneKey, today, type Buy, type Chore, type Member, type Payment } from './logic';
-import { syncReminders } from './reminders';
+import { addDays, doneKey, parseDay, today, type Buy, type Chore, type Member, type Payment } from './logic';
+import { clearReminders, syncReminders } from './reminders';
 
 export type Household = { id: string; name: string; inviteCode: string };
 export type Preview = { householdId: string; householdName: string; members: { id: string; name: string; claimed: boolean }[] };
@@ -44,20 +44,25 @@ const fromChore = (c: Omit<Chore, 'id'>, householdId: string) => ({
 
 function useProvideHousehold() {
   const [s, setS] = useState<State>(empty);
+  const [day, setDay] = useState(today);
+  const latestLoad = useRef(0);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
     if (!isConfigured) return setS({ ...empty, status: 'unconfigured' });
+    const n = ++latestLoad.current;
+    const apply: typeof setS = (v) => { if (n === latestLoad.current) setS(v); };   // ignore out-of-date answers
+    setS((prev) => (prev.status === 'error' ? { ...prev, status: 'loading' } : prev));
     try {
       const userId = await ensureSignedIn();
       const { data: mine, error: e1 } = await supabase.from('members').select('id, household_id').eq('user_id', userId).maybeSingle();
       if (e1) throw e1;
-      if (!mine) return setS({ ...empty, status: 'ready', userId });
+      if (!mine) return apply({ ...empty, status: 'ready', userId });
       const hid = mine.household_id as string;
       const since = addDays(today(), -7);
       const [h, m, c, d, b, p] = await Promise.all([
         supabase.from('households').select('id, name, invite_code').eq('id', hid).single(),
-        supabase.from('members').select('id, name, user_id').eq('household_id', hid).order('created_at'),
+        supabase.from('members').select('id, name, user_id, left_at').eq('household_id', hid).order('created_at'),
         supabase.from('chores').select('*').eq('household_id', hid).order('created_at'),
         supabase.from('chore_done').select('chore_id, date').eq('household_id', hid).gte('date', since),
         supabase.from('buys').select('*').eq('household_id', hid).order('date', { ascending: false }),
@@ -65,19 +70,19 @@ function useProvideHousehold() {
       ]);
       const err = [h, m, c, d, b, p].find((r) => r.error)?.error;
       if (err) throw err;
-      setS({
+      apply({
         status: 'ready',
         userId,
         me: mine.id,
         household: { id: h.data!.id, name: h.data!.name, inviteCode: h.data!.invite_code },
-        members: m.data!.map((r) => ({ id: r.id, name: r.name, userId: r.user_id })),
+        members: m.data!.map((r) => ({ id: r.id, name: r.name, userId: r.user_id, left: !!r.left_at })),
         chores: c.data!.map(toChore),
         done: new Set(d.data!.map((r) => doneKey(r.chore_id, r.date))),
         buys: b.data!.map((r) => ({ id: r.id, item: r.item, amount: r.amount_cents, paidBy: r.paid_by, split: r.split, date: r.date })),
         payments: p.data!.map((r) => ({ id: r.id, from: r.from_member, to: r.to_member, amount: r.amount_cents, date: r.date })),
       });
     } catch (e: any) {
-      setS((prev) => ({ ...prev, status: prev.status === 'ready' ? 'ready' : 'error', error: e?.message ?? String(e) }));
+      apply((prev) => ({ ...prev, status: prev.status === 'ready' ? 'ready' : 'error', error: e?.message ?? String(e) }));
     }
   }, []);
 
@@ -87,6 +92,25 @@ function useProvideHousehold() {
   }, [load]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Coming back to the app: catch up on anything missed while it was asleep.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      setDay(today());
+      refreshSoon();
+    });
+    return () => sub.remove();
+  }, [refreshSoon]);
+
+  // Left open overnight: roll over to the new day just after midnight.
+  useEffect(() => {
+    const timer = setTimeout(() => { setDay(today()); refreshSoon(); }, parseDay(addDays(day, 1)).getTime() - Date.now() + 1000);
+    return () => clearTimeout(timer);
+  }, [day, refreshSoon]);
+
+  // Everyone who lives here now. `members` also has people who moved out, for names and balances.
+  const housemates = useMemo(() => s.members.filter((m) => !m.left), [s.members]);
 
   // Live updates: any change by a housemate reloads the house.
   const hid = s.household?.id;
@@ -103,8 +127,9 @@ function useProvideHousehold() {
 
   // Keep the morning reminders in step with the chores.
   useEffect(() => {
-    if (s.me) syncReminders(s.me, s.chores, s.members, s.done).catch(() => {});
-  }, [s.me, s.chores, s.members, s.done]);
+    if (s.status !== 'ready') return;
+    (s.me ? syncReminders(s.me, s.chores, housemates, s.done) : clearReminders()).catch(() => {});
+  }, [s.status, s.me, s.chores, housemates, s.done, day]);
 
   // ---------- actions ----------
   const run = useCallback(async (p: PromiseLike<{ error: any }>) => {
@@ -142,6 +167,8 @@ function useProvideHousehold() {
 
   return {
     ...s,
+    day,
+    housemates,
     reload: load,
     toggleDone,
     saveChore: (c: Omit<Chore, 'id'> & { id?: string }) =>
@@ -156,13 +183,7 @@ function useProvideHousehold() {
       run(supabase.from('payments').insert({ household_id: hidOrThrow(), from_member: p.from, to_member: p.to, amount_cents: p.amount, date: p.date })),
     deletePayment: (id: string) => run(supabase.from('payments').delete().eq('id', id)),
     addMember: (name: string) => run(supabase.from('members').insert({ household_id: hidOrThrow(), name: name.trim() })),
-    removeMember: async (id: string) => {
-      // take them off every rotation, then remove
-      for (const c of s.chores.filter((c) => c.people.includes(id))) {
-        await supabase.from('chores').update({ people: c.people.filter((p) => p !== id) }).eq('id', c.id);
-      }
-      return run(supabase.from('members').delete().eq('id', id));
-    },
+    removeMember: (id: string) => run(supabase.rpc('remove_member', { member: id })),
     releaseMember: (id: string) => run(supabase.rpc('release_member', { member: id })),
     renameHousehold: (name: string) => run(supabase.from('households').update({ name: name.trim() }).eq('id', hidOrThrow())),
     createHousehold: async (houseName: string, myName: string) => {
@@ -187,7 +208,7 @@ function useProvideHousehold() {
     deleteAccount: async () => {
       const { error } = await supabase.rpc('delete_my_account');
       if (error) { Alert.alert('Couldn’t delete your account', error.message); return false; }
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: 'local' });
       await load();                       // a fresh anonymous account is made on the next load
       return true;
     },

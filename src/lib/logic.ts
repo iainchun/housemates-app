@@ -1,7 +1,7 @@
 // Pure household logic: chore rotation, due dates, splitting and settling up.
 // No React or Supabase here, so it can be tested with plain Node.
 
-export type Member = { id: string; name: string; userId: string | null };
+export type Member = { id: string; name: string; userId: string | null; left?: boolean };   // left = moved out
 export type Freq =
   | { type: 'daily' }
   | { type: 'weekly'; days: number[] }      // 0 = Sunday … 6 = Saturday
@@ -137,8 +137,11 @@ export function settleUp(net: Record<string, number>) {
 
 const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
 export const formatMoney = (cents: number) => money.format(cents / 100);
-/** "12.5" or "$12.50" → 1250; NaN if it isn't a number. */
+/** "12.5", "$12.50", "12,50" or "1,234.50" → cents; NaN if it isn't a number. */
 export const parseMoney = (s: string) => {
-  const n = parseFloat(s.replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 100) : NaN;
+  let t = s.replace(/[^0-9.,]/g, '');
+  // Some phone keypads type a comma as the decimal point.
+  if (/,\d{0,2}$/.test(t)) t = t.replace(/\./g, '').replace(/,(?=\d{0,2}$)/, '.');
+  t = t.replace(/,/g, '');
+  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? Math.round(Number(t) * 100) : NaN;
 };

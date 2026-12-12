@@ -29,19 +29,24 @@
       [
         "expo-notifications",
         {
-          "color": "#FFD23F"
+          "color": "#FFD23F",
+          "icon": "./assets/android-icon-monochrome.png"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFD23F"
+        }
+      ]
     ],
     "scheme": "housemates",
     "experiments": {
       "typedRoutes": true
-    },
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFD23F"
     }
   }
 }

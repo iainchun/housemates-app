@@ -15,7 +15,8 @@ export default function Buys() {
   const net = balances(h.members, h.buys, h.payments);
   const mine = net[h.me ?? ''] ?? 0;
   const plan = settleUp(net);
-  const max = Math.max(1, ...h.members.map((m) => Math.abs(net[m.id] ?? 0)));
+  const shown = h.members.filter((m) => !m.left || net[m.id]);   // moved out: only while money is owed
+  const max = Math.max(1, ...shown.map((m) => Math.abs(net[m.id] ?? 0)));
   const title = mine > 0 ? `You’re owed ${formatMoney(mine)}` : mine < 0 ? `You owe ${formatMoney(-mine)}` : 'You’re all square';
 
   const history = [
@@ -50,12 +51,12 @@ export default function Buys() {
         ) : null}
 
         <Section title="Balances">
-          {h.members.map((m, i) => {
+          {shown.map((m, i) => {
             const v = net[m.id] ?? 0;
             return (
-              <Row key={m.id} last={i === h.members.length - 1}
-                left={<Avatar name={m.name} index={i} />}
-                title={m.name}
+              <Row key={m.id} last={i === shown.length - 1}
+                left={<Avatar name={m.name} index={idx(m.id)} />}
+                title={m.left ? `${m.name} (moved out)` : m.name}
                 sub={v > 0 ? 'is owed' : v < 0 ? 'owes' : 'all square'}
                 right={
                   <View style={{ alignItems: 'flex-end', width: 110 }}>
