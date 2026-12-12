@@ -3,10 +3,10 @@ import { Alert, AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { supabase, ensureSignedIn, isConfigured } from './supabase';
 import { CaptchaError } from './captcha';
-import { addDays, doneKey, parseDay, today, type Buy, type Chore, type Member, type Payment } from './logic';
+import { addDays, DEFAULT_CURRENCY, doneKey, formatMoney, parseDay, today, type Buy, type Chore, type Member, type Payment } from './logic';
 import { clearReminders, syncReminders } from './reminders';
 
-export type Household = { id: string; name: string; inviteCode: string };
+export type Household = { id: string; name: string; inviteCode: string; currency: string };
 export type FeedbackKind = 'suggestion' | 'bug';
 export type Preview = { householdId: string; householdName: string; members: { id: string; name: string; claimed: boolean }[] };
 
@@ -65,7 +65,7 @@ function useProvideHousehold() {
       const hid = mine.household_id as string;
       const since = addDays(today(), -7);
       const [h, m, c, d, b, p] = await Promise.all([
-        supabase.from('households').select('id, name, invite_code').eq('id', hid).single(),
+        supabase.from('households').select('id, name, invite_code, currency').eq('id', hid).single(),
         supabase.from('members').select('id, name, user_id, left_at').eq('household_id', hid).order('created_at'),
         supabase.from('chores').select('*').eq('household_id', hid).order('created_at'),
         supabase.from('chore_done').select('chore_id, date').eq('household_id', hid).gte('date', since),
@@ -78,7 +78,7 @@ function useProvideHousehold() {
         status: 'ready',
         userId,
         me: mine.id,
-        household: { id: h.data!.id, name: h.data!.name, inviteCode: h.data!.invite_code },
+        household: { id: h.data!.id, name: h.data!.name, inviteCode: h.data!.invite_code, currency: h.data!.currency },
         members: m.data!.map((r) => ({ id: r.id, name: r.name, userId: r.user_id, left: !!r.left_at })),
         chores: c.data!.map(toChore),
         done: new Set(d.data!.map((r) => doneKey(r.chore_id, r.date))),
@@ -177,6 +177,7 @@ function useProvideHousehold() {
     ...s,
     day,
     housemates,
+    money: (cents: number) => formatMoney(cents, s.household?.currency ?? DEFAULT_CURRENCY),
     reload: load,
     toggleDone,
     saveChore: (c: Omit<Chore, 'id'> & { id?: string }) =>
@@ -195,8 +196,9 @@ function useProvideHousehold() {
     releaseMember: (id: string) => run(supabase.rpc('release_member', { member: id })),
     renameMe: (name: string) => run(supabase.from('members').update({ name: name.trim() }).eq('id', s.me!)),
     renameHousehold: (name: string) => run(supabase.from('households').update({ name: name.trim() }).eq('id', hidOrThrow())),
-    createHousehold: async (houseName: string, myName: string) => {
-      const ok = await run(supabase.rpc('create_household', { house_name: houseName.trim(), my_name: myName.trim() }));
+    setCurrency: (currency: string) => run(supabase.from('households').update({ currency }).eq('id', hidOrThrow())),
+    createHousehold: async (houseName: string, myName: string, currency: string) => {
+      const ok = await run(supabase.rpc('create_household', { house_name: houseName.trim(), my_name: myName.trim(), house_currency: currency }));
       if (ok) await load();
       return ok;
     },

@@ -3,7 +3,10 @@
     "name": "Housemates",
     "slug": "housemates",
     "version": "1.0.0",
-    "platforms": ["ios", "android"],
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -44,7 +47,8 @@
           "backgroundColor": "#FFD23F"
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-localization"
     ],
     "scheme": "housemates",
     "experiments": {
