@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.yourname.housemates"
+      "bundleIdentifier": "com.iainchun.housemates"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.yourname.housemates"
+      "package": "com.iainchun.housemates"
     },
     "web": {
       "favicon": "./assets/favicon.png"
